@@ -288,6 +288,21 @@ function escapeValue($value) {
             color: var(--dark);
         }
 
+        /* View Details link */
+        .view-details-link {
+            display: inline-block;
+            margin-top: 16px;
+            color: var(--primary);
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: 0.2s;
+        }
+
+        .view-details-link:hover {
+            color: var(--gold);
+        }
+
         .empty-state {
             background: white;
             border: 1px solid var(--border);
@@ -493,6 +508,15 @@ function escapeValue($value) {
                                 </div>
 
                             </div>
+
+                            <!-- View Details link -->
+
+                            <a
+                                href="item_details.php?id=<?php echo (int) $item['item_id']; ?>"
+                                class="view-details-link"
+                            >
+                                View Details →
+                            </a>
 
                         </div>
 
