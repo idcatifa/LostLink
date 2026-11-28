@@ -2,22 +2,24 @@
 <?php
 session_start();
 
-require_once "../config/database.php";
+require_once __DIR__ . "/../config/database.php";
 
 // Protect the student dashboard
 if (
     !isset($_SESSION["user_id"]) ||
+    !isset($_SESSION["role"]) ||
     $_SESSION["role"] !== "student"
 ) {
     header("Location: login.php");
     exit();
 }
 
-$userId = $_SESSION["user_id"];
-$fullName = htmlspecialchars($_SESSION["full_name"]);
-$email = htmlspecialchars($_SESSION["email"]);
+$userId = (int) $_SESSION["user_id"];
 
-// Get the student's lost item count
+$fullName = htmlspecialchars($_SESSION["full_name"], ENT_QUOTES, "UTF-8");
+$email = htmlspecialchars($_SESSION["email"], ENT_QUOTES, "UTF-8");
+
+// Get the student's lost and found item counts
 $lostCount = 0;
 $foundCount = 0;
 $totalCount = 0;
@@ -37,9 +39,9 @@ if ($stmt) {
 
     while ($row = $result->fetch_assoc()) {
         if ($row["item_type"] === "lost") {
-            $lostCount = (int)$row["total"];
+            $lostCount = (int) $row["total"];
         } elseif ($row["item_type"] === "found") {
-            $foundCount = (int)$row["total"];
+            $foundCount = (int) $row["total"];
         }
     }
 
@@ -324,36 +326,58 @@ $totalCount = $lostCount + $foundCount;
 
     <section class="action-grid">
 
-       <div class="action-card">
-    <div class="action-icon">🔍</div>
-    <h3>Report Lost Item</h3>
-    <p>
-        Report something you have lost on campus
-        so others can help you find it.
-    </p>
-    <a href="report_lost.php" class="card-link">
-        Report an Item →
-    </a>
-</div>
-
+        <!-- Report Lost Item -->
         <div class="action-card">
+
+            <div class="action-icon">🔍</div>
+
+            <h3>Report Lost Item</h3>
+
+            <p>
+                Report something you have lost on campus
+                so others can help you find it.
+            </p>
+
+            <a href="report_lost.php" class="card-link">
+                Report an Item →
+            </a>
+
+        </div>
+
+        <!-- Report Found Item -->
+        <div class="action-card">
+
             <div class="action-icon">📦</div>
+
             <h3>Report Found Item</h3>
+
             <p>
                 Help another student by reporting an
                 item you have found.
             </p>
-            <span class="coming-soon">COMING SOON</span>
+
+            <a href="report_found.php" class="card-link">
+                Report Found Item →
+            </a>
+
         </div>
 
+        <!-- Browse Lost Items -->
         <div class="action-card">
+
             <div class="action-icon">📋</div>
-            <h3>Browse Items</h3>
+
+            <h3>Browse Lost Items</h3>
+
             <p>
-                Explore lost and found reports submitted
-                by other university students.
+                Explore lost items reported by other
+                students and search for missing belongings.
             </p>
-            <span class="coming-soon">COMING SOON</span>
+
+            <a href="browse_lost.php" class="card-link">
+                Browse Items →
+            </a>
+
         </div>
 
     </section>
