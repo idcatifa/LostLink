@@ -1,180 +1,128 @@
--- phpMyAdmin SQL Dump
--- version 5.2.1
--- https://www.phpmyadmin.net/
---
--- Host: 127.0.0.1
--- Generation Time: Nov 28, 2026 at 02:25 PM
--- Server version: 10.4.32-MariaDB
--- PHP Version: 8.2.12
 
-SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-START TRANSACTION;
-SET time_zone = "+00:00";
+-- ============================================
+-- LostLink - University Lost & Found System
+-- Complete Database Schema
+-- ============================================
 
+CREATE DATABASE IF NOT EXISTS lostlink_db
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_general_ci;
 
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
+USE lostlink_db;
 
---
--- Database: `lostlink_db`
---
-
--- --------------------------------------------------------
-
---
--- Table structure for table `claims`
---
-
-CREATE TABLE `claims` (
-  `claim_id` int(11) NOT NULL,
-  `item_id` int(11) NOT NULL,
-  `claimant_id` int(11) NOT NULL,
-  `proof_answers` text NOT NULL,
-  `claim_status` enum('pending','approved','rejected') DEFAULT 'pending',
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `items`
---
-
-CREATE TABLE `items` (
-  `item_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  `item_name` varchar(150) NOT NULL,
-  `description` text DEFAULT NULL,
-  `category` varchar(100) DEFAULT NULL,
-  `brand` varchar(100) DEFAULT NULL,
-  `color` varchar(50) DEFAULT NULL,
-  `location` varchar(150) DEFAULT NULL,
-  `item_type` enum('lost','found') NOT NULL,
-  `image_path` varchar(255) DEFAULT NULL,
-  `item_status` enum('open','claimed','returned') DEFAULT 'open',
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `proof_questions`
---
-
-CREATE TABLE `proof_questions` (
-  `question_id` int(11) NOT NULL,
-  `item_id` int(11) NOT NULL,
-  `question_text` varchar(255) NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `users`
---
+-- ============================================
+-- 1. USERS TABLE
+-- ============================================
 
 CREATE TABLE `users` (
-  `user_id` int(11) NOT NULL,
-  `full_name` varchar(100) NOT NULL,
-  `email` varchar(150) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `role` enum('student','admin') DEFAULT 'student',
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `user_id` INT(11) NOT NULL AUTO_INCREMENT,
+    `full_name` VARCHAR(100) NOT NULL,
+    `email` VARCHAR(150) NOT NULL,
+    `password` VARCHAR(255) NOT NULL,
+    `role` ENUM('student', 'admin') DEFAULT 'student',
+    `phone` VARCHAR(20) DEFAULT NULL,
+    `profile_image` VARCHAR(255) DEFAULT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
 
---
--- Indexes for dumped tables
---
+    PRIMARY KEY (`user_id`),
+    UNIQUE KEY `unique_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
---
--- Indexes for table `claims`
---
-ALTER TABLE `claims`
-  ADD PRIMARY KEY (`claim_id`),
-  ADD KEY `item_id` (`item_id`),
-  ADD KEY `claimant_id` (`claimant_id`),
-  ADD KEY `idx_claims_status` (`claim_status`);
 
---
--- Indexes for table `items`
---
-ALTER TABLE `items`
-  ADD PRIMARY KEY (`item_id`),
-  ADD KEY `user_id` (`user_id`),
-  ADD KEY `idx_items_type` (`item_type`),
-  ADD KEY `idx_items_status` (`item_status`),
-  ADD KEY `idx_items_location` (`location`);
+-- ============================================
+-- 2. ITEMS TABLE
+-- ============================================
 
---
--- Indexes for table `proof_questions`
---
-ALTER TABLE `proof_questions`
-  ADD PRIMARY KEY (`question_id`),
-  ADD KEY `item_id` (`item_id`);
+CREATE TABLE `items` (
+    `item_id` INT(11) NOT NULL AUTO_INCREMENT,
+    `user_id` INT(11) NOT NULL,
+    `item_name` VARCHAR(150) NOT NULL,
+    `description` TEXT NOT NULL,
+    `category` VARCHAR(100) NOT NULL,
+    `brand` VARCHAR(100) DEFAULT NULL,
+    `color` VARCHAR(50) DEFAULT NULL,
+    `location` VARCHAR(255) NOT NULL,
+    `item_type` ENUM('lost', 'found') NOT NULL,
+    `image_path` VARCHAR(255) DEFAULT NULL,
+    `item_status` ENUM('open', 'claimed', 'returned')
+        DEFAULT 'open',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
 
---
--- Indexes for table `users`
---
-ALTER TABLE `users`
-  ADD PRIMARY KEY (`user_id`),
-  ADD UNIQUE KEY `email` (`email`);
+    PRIMARY KEY (`item_id`),
 
---
--- AUTO_INCREMENT for dumped tables
---
+    KEY `idx_items_user` (`user_id`),
+    KEY `idx_items_type` (`item_type`),
+    KEY `idx_items_status` (`item_status`),
 
---
--- AUTO_INCREMENT for table `claims`
---
-ALTER TABLE `claims`
-  MODIFY `claim_id` int(11) NOT NULL AUTO_INCREMENT;
+    CONSTRAINT `fk_items_user`
+        FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
---
--- AUTO_INCREMENT for table `items`
---
-ALTER TABLE `items`
-  MODIFY `item_id` int(11) NOT NULL AUTO_INCREMENT;
 
---
--- AUTO_INCREMENT for table `proof_questions`
---
-ALTER TABLE `proof_questions`
-  MODIFY `question_id` int(11) NOT NULL AUTO_INCREMENT;
+-- ============================================
+-- 3. PROOF QUESTIONS TABLE
+-- ============================================
 
---
--- AUTO_INCREMENT for table `users`
---
-ALTER TABLE `users`
-  MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT;
+CREATE TABLE `proof_questions` (
+    `question_id` INT(11) NOT NULL AUTO_INCREMENT,
+    `item_id` INT(11) NOT NULL,
+    `question_text` TEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
 
---
--- Constraints for dumped tables
---
+    PRIMARY KEY (`question_id`),
 
---
--- Constraints for table `claims`
---
-ALTER TABLE `claims`
-  ADD CONSTRAINT `claims_ibfk_1` FOREIGN KEY (`item_id`) REFERENCES `items` (`item_id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `claims_ibfk_2` FOREIGN KEY (`claimant_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
+    KEY `idx_proof_item` (`item_id`),
 
---
--- Constraints for table `items`
---
-ALTER TABLE `items`
-  ADD CONSTRAINT `items_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
+    CONSTRAINT `fk_proof_item`
+        FOREIGN KEY (`item_id`)
+        REFERENCES `items` (`item_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
---
--- Constraints for table `proof_questions`
---
-ALTER TABLE `proof_questions`
-  ADD CONSTRAINT `proof_questions_ibfk_1` FOREIGN KEY (`item_id`) REFERENCES `items` (`item_id`) ON DELETE CASCADE;
-COMMIT;
 
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+-- ============================================
+-- 4. CLAIMS TABLE
+-- ============================================
+
+CREATE TABLE `claims` (
+    `claim_id` INT(11) NOT NULL AUTO_INCREMENT,
+    `item_id` INT(11) NOT NULL,
+    `claimant_id` INT(11) NOT NULL,
+    `proof_answers` TEXT DEFAULT NULL,
+    `claim_status` ENUM('pending', 'approved', 'rejected')
+        DEFAULT 'pending',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
+    `updated_at` TIMESTAMP NULL DEFAULT NULL
+        ON UPDATE CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (`claim_id`),
+
+    KEY `idx_claim_item` (`item_id`),
+    KEY `idx_claimant` (`claimant_id`),
+    KEY `idx_claim_status` (`claim_status`),
+
+    CONSTRAINT `fk_claim_item`
+        FOREIGN KEY (`item_id`)
+        REFERENCES `items` (`item_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT `fk_claimant_user`
+        FOREIGN KEY (`claimant_id`)
+        REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================
+-- DATABASE SETUP COMPLETE
+-- ============================================

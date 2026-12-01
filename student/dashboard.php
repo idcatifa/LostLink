@@ -16,25 +16,36 @@ require_once __DIR__ . "/../config/database.php";
 
 $userId = (int) $_SESSION["user_id"];
 
-$studentName = htmlspecialchars(
-    $_SESSION["full_name"] ?? "Student",
-    ENT_QUOTES,
-    "UTF-8"
-);
-
-$studentEmail = htmlspecialchars(
-    $_SESSION["email"] ?? "",
-    ENT_QUOTES,
-    "UTF-8"
-);
-
 function e($value) {
     return htmlspecialchars($value ?? "", ENT_QUOTES, "UTF-8");
 }
 
+$studentName = e($_SESSION["full_name"] ?? "Student");
+$studentEmail = e($_SESSION["email"] ?? "");
+
 
 // =============================================
-// 1. STUDENT STATISTICS
+// 1. STUDENT PROFILE
+// =============================================
+
+$profileStmt = $conn->prepare(
+    "SELECT profile_image
+     FROM users
+     WHERE user_id = ? AND role = 'student'"
+);
+
+$profileStmt->bind_param("i", $userId);
+$profileStmt->execute();
+
+$profileData = $profileStmt->get_result()->fetch_assoc();
+
+$profileStmt->close();
+
+$profileImage = $profileData["profile_image"] ?? "";
+
+
+// =============================================
+// 2. STUDENT STATISTICS
 // =============================================
 
 $statsSql = "SELECT
@@ -67,7 +78,7 @@ $closedPercent = $total > 0 ? ($closed / $total) * 100 : 0;
 
 
 // =============================================
-// 2. RECENT PERSONAL REPORTS
+// 3. RECENT PERSONAL REPORTS
 // =============================================
 
 $recentSql = "SELECT
@@ -91,7 +102,7 @@ $recentReports = $recentStmt->get_result();
 
 
 // =============================================
-// 3. RECENT CAMPUS LISTINGS
+// 4. RECENT CAMPUS LISTINGS
 // =============================================
 
 $listingsSql = "SELECT
@@ -347,10 +358,21 @@ button, input {
     background: transparent;
 }
 
+/* Clickable profile */
+
 .profile {
     display: flex;
     align-items: center;
     gap: 10px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+    text-decoration: none;
+}
+
+.profile:hover {
+    background: var(--forest-light);
 }
 
 .avatar {
@@ -362,6 +384,16 @@ button, input {
     place-items: center;
     border-radius: 50%;
     font-weight: 800;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
 }
 
 .profile-info strong {
@@ -1136,6 +1168,11 @@ button, input {
 
         <nav class="sidebar-nav">
 
+            <a href="profile.php">
+                <span class="nav-icon">◎</span>
+                My Profile
+            </a>
+
             <a href="../index.php">
                 <span class="nav-icon">⌂</span>
                 Visit Homepage
@@ -1187,21 +1224,50 @@ button, input {
 
                 </form>
 
-                <div class="profile">
+                <!-- CLICKABLE PROFILE -->
 
-                    <div class="avatar">
-                        <?php echo e(strtoupper(substr($_SESSION["full_name"] ?? "S", 0, 1))); ?>
-                    </div>
+                <a
+                    href="profile.php"
+                    class="profile"
+                    title="View and edit your profile"
+                >
+
+                    <?php if (!empty($profileImage)): ?>
+
+                        <div class="avatar">
+
+                            <img
+                                src="../uploads/profiles/<?php echo e(basename($profileImage)); ?>"
+                                alt="Profile picture"
+                            >
+
+                        </div>
+
+                    <?php else: ?>
+
+                        <div class="avatar">
+
+                            <?php
+                            echo e(
+                                strtoupper(
+                                    substr($_SESSION["full_name"] ?? "S", 0, 1)
+                                )
+                            );
+                            ?>
+
+                        </div>
+
+                    <?php endif; ?>
 
                     <div class="profile-info">
 
                         <strong><?php echo $studentName; ?></strong>
 
-                        <small>Student account</small>
+                        <small>Student account · Edit profile ↗</small>
 
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
@@ -1368,10 +1434,12 @@ button, input {
                             <span class="chart-label">Lost items</span>
 
                             <div class="chart-track">
+
                                 <div
                                     class="chart-fill"
                                     style="width: <?php echo $lostPercent; ?>%;"
                                 ></div>
+
                             </div>
 
                             <span class="chart-value">
@@ -1386,10 +1454,12 @@ button, input {
                             <span class="chart-label">Found items</span>
 
                             <div class="chart-track">
+
                                 <div
                                     class="chart-fill gold"
                                     style="width: <?php echo $foundPercent; ?>%;"
                                 ></div>
+
                             </div>
 
                             <span class="chart-value">
