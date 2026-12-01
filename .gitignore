@@ -17,3 +17,7 @@
 .idea/
 .DS_Store
 Thumbs.db
+mcp_server/.env
+mcp_server/.venv/
+mcp_server/__pycache__/
+*.pyc
