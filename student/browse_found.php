@@ -2,9 +2,6 @@
 <?php
 session_start();
 
-require_once __DIR__ . "/../config/database.php";
-
-// Only logged-in students can browse found items
 if (
     !isset($_SESSION["user_id"]) ||
     !isset($_SESSION["role"]) ||
@@ -14,7 +11,13 @@ if (
     exit();
 }
 
-// Get search and category filters
+require_once __DIR__ . "/../config/database.php";
+
+function escapeFoundValue($value) {
+    return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
+}
+
+// Search and category filters
 $search = trim($_GET["search"] ?? "");
 $category = trim($_GET["category"] ?? "");
 
@@ -28,7 +31,6 @@ $allowedCategories = [
     "Other"
 ];
 
-// Ignore invalid categories
 if (!in_array($category, $allowedCategories, true)) {
     $category = "";
 }
@@ -62,7 +64,7 @@ $sql = "SELECT
 $stmt = $conn->prepare($sql);
 
 if (!$stmt) {
-    die("Database error. Please try again later.");
+    die("Unable to load found items. Please try again later.");
 }
 
 $searchPattern = "%" . $search . "%";
@@ -79,14 +81,10 @@ $stmt->bind_param(
 );
 
 $stmt->execute();
-
 $result = $stmt->get_result();
-
 $totalItems = $result->num_rows;
 
-function escapeFoundValue($value) {
-    return htmlspecialchars($value ?? "", ENT_QUOTES, "UTF-8");
-}
+$studentName = $_SESSION["full_name"] ?? "Student";
 ?>
 
 <!DOCTYPE html>
@@ -98,266 +96,597 @@ function escapeFoundValue($value) {
 
     <title>Browse Found Items | LostLink</title>
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
+        :root {
+            --forest: #174d38;
+            --forest-dark: #103b2a;
+            --forest-light: #e9f1eb;
+            --cream: #f7f7f1;
+            --gold: #d6ad59;
+            --ink: #263a30;
+            --muted: #87948c;
+            --border: #e6ebe5;
+            --white: #ffffff;
+            --shadow: 0 12px 35px rgba(23, 77, 56, 0.07);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            background: var(--cream);
+            margin: 0;
             min-height: 100vh;
+            background: var(--cream);
+            color: var(--ink);
+            font-family: 'DM Sans', sans-serif;
         }
 
-        .browse-navbar {
-            background: white;
-            padding: 18px 5%;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .browse-navbar a {
+        a {
+            color: inherit;
             text-decoration: none;
         }
 
-        .browse-back {
-            color: var(--primary);
-            font-size: 14px;
-            font-weight: 700;
+        button,
+        input,
+        select {
+            font: inherit;
         }
 
-        .browse-container {
-            max-width: 1200px;
-            margin: 45px auto;
-            padding: 0 25px;
-        }
+        /* Navigation */
 
-        .browse-heading {
-            margin-bottom: 30px;
-        }
-
-        .browse-heading h1 {
-            color: var(--primary);
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 32px;
-            margin: 12px 0;
-        }
-
-        .browse-heading p {
-            color: var(--gray);
-            font-size: 14px;
-        }
-
-        .search-box {
-            background: white;
-            padding: 22px;
-            border: 1px solid var(--border);
-            border-radius: 12px;
+        .navbar {
+            min-height: 76px;
+            padding: 0 6%;
+            background: rgba(255, 255, 255, 0.96);
+            border-bottom: 1px solid var(--border);
             display: flex;
-            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(12px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--forest-dark);
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--forest);
+            color: white;
+        }
+
+        .brand-highlight {
+            color: #b18a3e;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-link {
+            padding: 10px 14px;
+            border-radius: 8px;
+            color: #617166;
+            font-size: 12px;
+            font-weight: 700;
+            transition: 0.2s;
+        }
+
+        .nav-link:hover {
+            background: var(--forest-light);
+            color: var(--forest);
+        }
+
+        .nav-link.active {
+            background: var(--forest);
+            color: white;
+        }
+
+        /* Main layout */
+
+        .page-container {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 42px 35px 60px;
+        }
+
+        /* Hero */
+
+        .hero {
+            position: relative;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 90% 15%, rgba(214,173,89,0.2), transparent 27%),
+                linear-gradient(115deg, #103b2a, #28694a);
+            color: white;
+            border-radius: 18px;
+            padding: 38px 42px;
             margin-bottom: 30px;
         }
 
-        .search-box input,
-        .search-box select {
-            flex: 1;
-            min-width: 0;
-            padding: 13px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            font-family: inherit;
-            font-size: 14px;
-            outline: none;
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 650px;
         }
 
-        .search-box input:focus,
-        .search-box select:focus {
-            border-color: var(--primary);
+        .hero-label {
+            color: #e8c77d;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        .hero h1 {
+            margin: 13px 0 10px;
+            color: white;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: clamp(27px, 4vw, 38px);
+            letter-spacing: -1px;
+        }
+
+        .hero p {
+            max-width: 580px;
+            color: #dce9df;
+            font-size: 13px;
+            line-height: 1.8;
+            margin: 0;
+        }
+
+        .hero-decoration {
+            position: absolute;
+            right: 55px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 145px;
+            line-height: 1;
+            font-weight: 800;
+            color: rgba(255,255,255,0.07);
+            pointer-events: none;
+        }
+
+        /* Search panel */
+
+        .search-panel {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            padding: 22px;
+            box-shadow: 0 5px 20px rgba(23,77,56,0.025);
+            margin-bottom: 34px;
+        }
+
+        .search-panel-heading {
+            margin-bottom: 16px;
+        }
+
+        .search-panel-heading h2 {
+            margin: 0;
+            color: var(--forest);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 15px;
+        }
+
+        .search-panel-heading p {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .search-form {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) 230px auto auto;
+            gap: 11px;
+        }
+
+        .field {
+            min-width: 0;
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            outline: none;
+            background: #fcfdfb;
+            color: var(--ink);
+            font-size: 12px;
+            transition: 0.2s;
+        }
+
+        .field:focus {
+            border-color: var(--forest);
+            box-shadow: 0 0 0 3px rgba(23,77,56,0.08);
         }
 
         .search-button {
-            background: var(--primary);
-            color: white;
+            padding: 0 22px;
             border: none;
-            border-radius: 8px;
-            padding: 0 24px;
+            border-radius: 9px;
+            background: var(--forest);
+            color: white;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
+            transition: 0.2s;
         }
 
         .search-button:hover {
-            background: var(--primary-dark);
+            background: var(--forest-dark);
+            transform: translateY(-1px);
         }
 
         .clear-button {
             display: flex;
             align-items: center;
-            color: var(--gray);
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 600;
+            justify-content: center;
+            padding: 0 12px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
         }
+
+        .clear-button:hover {
+            color: var(--forest);
+        }
+
+        /* Results heading */
 
         .results-heading {
             display: flex;
+            align-items: flex-end;
             justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
+            gap: 15px;
+            margin-bottom: 19px;
         }
 
         .results-heading h2 {
-            color: var(--dark);
+            margin: 0;
+            color: var(--forest);
+            font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 19px;
         }
 
-        .results-count {
-            color: var(--gray);
-            font-size: 13px;
+        .results-heading p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 11px;
         }
+
+        .results-count {
+            background: var(--forest-light);
+            color: var(--forest);
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* Item cards */
 
         .items-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 24px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 22px;
         }
 
-        .found-card {
+        .item-card {
+            min-width: 0;
+            overflow: hidden;
             background: white;
             border: 1px solid var(--border);
-            border-radius: 12px;
-            overflow: hidden;
-            transition: 0.25s;
+            border-radius: 14px;
+            transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
         }
 
-        .found-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 30px rgba(23, 77, 56, 0.09);
+        .item-card:hover {
+            transform: translateY(-5px);
+            border-color: #c9d9cb;
+            box-shadow: var(--shadow);
+        }
+
+        .image-wrap {
+            height: 215px;
+            position: relative;
+            overflow: hidden;
+            background: #e9f1eb;
         }
 
         .item-image {
-            width: 100%;
-            height: 210px;
-            object-fit: cover;
-            background: var(--primary-light);
             display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s;
+        }
+
+        .item-card:hover .item-image {
+            transform: scale(1.045);
         }
 
         .image-placeholder {
-            height: 210px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: var(--primary-light);
-            color: var(--primary);
-            font-size: 45px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--forest);
+            font-size: 48px;
+            background:
+                radial-gradient(circle at 50% 40%, #ffffff, #e9f1eb);
         }
 
-        .found-card-content {
-            padding: 20px;
+        .image-label {
+            position: absolute;
+            top: 13px;
+            left: 13px;
+            padding: 7px 11px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.94);
+            color: var(--forest);
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        .item-content {
+            padding: 19px;
         }
 
         .item-category {
             display: inline-block;
-            background: var(--primary-light);
-            color: var(--primary);
-            padding: 5px 10px;
-            border-radius: 20px;
-            font-size: 11px;
+            max-width: 100%;
+            padding: 6px 10px;
+            border-radius: 6px;
+            background: var(--forest-light);
+            color: var(--forest);
+            font-size: 9px;
             font-weight: 700;
-            margin-bottom: 12px;
-        }
-
-        .found-card h3 {
-            color: var(--dark);
-            font-size: 17px;
-            margin-bottom: 9px;
-        }
-
-        .item-description {
-            color: var(--gray);
-            font-size: 13px;
-            line-height: 1.6;
-            margin-bottom: 15px;
             overflow-wrap: anywhere;
         }
 
-        .item-info {
-            border-top: 1px solid var(--border);
+        .item-title {
+            margin: 12px 0 8px;
+            color: var(--ink);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 16px;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+
+        .item-description {
+            min-height: 54px;
+            margin: 0 0 16px;
+            color: #78857c;
+            font-size: 11px;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+
+        .item-details {
+            border-top: 1px solid #edf0ec;
             padding-top: 13px;
-            color: var(--gray);
-            font-size: 12px;
-            line-height: 1.9;
+            display: grid;
+            gap: 9px;
         }
 
-        .item-info strong {
-            color: var(--dark);
+        .detail-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            color: #7c8980;
+            font-size: 10px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
         }
 
-        .view-details-link {
-            display: inline-block;
-            margin-top: 16px;
-            color: var(--primary);
-            font-size: 13px;
+        .detail-icon {
+            width: 15px;
+            flex-shrink: 0;
+            color: #b18a3e;
+            text-align: center;
+        }
+
+        .detail-row strong {
+            color: #45564a;
             font-weight: 700;
-            text-decoration: none;
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            border-top: 1px solid #edf0ec;
+            margin-top: 15px;
+            padding-top: 14px;
+        }
+
+        .reported-date {
+            color: var(--muted);
+            font-size: 9px;
+        }
+
+        .view-link {
+            color: var(--forest);
+            font-size: 11px;
+            font-weight: 800;
             transition: 0.2s;
         }
 
-        .view-details-link:hover {
-            color: var(--gold);
+        .view-link:hover {
+            color: #b18a3e;
         }
 
+        /* Empty state */
+
         .empty-state {
-            background: white;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 55px 20px;
-            text-align: center;
             grid-column: 1 / -1;
+            padding: 65px 20px;
+            border: 1px dashed #cbd8cc;
+            border-radius: 15px;
+            background: rgba(255,255,255,0.8);
+            text-align: center;
+        }
+
+        .empty-icon {
+            width: 65px;
+            height: 65px;
+            margin: 0 auto 18px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--forest-light);
+            color: var(--forest);
+            font-size: 28px;
         }
 
         .empty-state h3 {
-            color: var(--primary);
-            margin-bottom: 10px;
+            margin: 0 0 8px;
+            color: var(--forest);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 18px;
         }
 
         .empty-state p {
-            color: var(--gray);
-            font-size: 14px;
-        }
-
-        .browse-footer {
-            text-align: center;
-            padding: 30px;
-            color: var(--gray);
+            margin: 0 auto;
+            max-width: 400px;
+            color: var(--muted);
             font-size: 12px;
+            line-height: 1.7;
         }
 
-        @media (max-width: 850px) {
+        .empty-action {
+            display: inline-block;
+            margin-top: 19px;
+            padding: 11px 17px;
+            border-radius: 8px;
+            background: var(--forest);
+            color: white;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        /* Footer */
+
+        .footer {
+            padding: 28px 15px;
+            color: #9aa69d;
+            text-align: center;
+            font-size: 10px;
+        }
+
+        /* Responsive */
+
+        @media (max-width: 1000px) {
             .items-grid {
-                grid-template-columns: repeat(2, 1fr);
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .search-form {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .search-button,
+            .clear-button {
+                min-height: 43px;
             }
         }
 
-        @media (max-width: 600px) {
-            .items-grid {
+        @media (max-width: 650px) {
+            .navbar {
+                min-height: 68px;
+                padding: 0 17px;
+            }
+
+            .brand {
+                font-size: 18px;
+            }
+
+            .nav-link {
+                padding: 9px;
+                font-size: 10px;
+            }
+
+            .page-container {
+                padding: 25px 15px 40px;
+            }
+
+            .hero {
+                padding: 28px 23px;
+                border-radius: 13px;
+            }
+
+            .hero-decoration {
+                right: 10px;
+                font-size: 95px;
+            }
+
+            .hero h1 {
+                font-size: 27px;
+            }
+
+            .search-panel {
+                padding: 17px;
+            }
+
+            .search-form {
                 grid-template-columns: 1fr;
             }
 
-            .search-box {
-                flex-direction: column;
-            }
-
             .search-button {
-                padding: 13px;
+                min-height: 45px;
             }
 
-            .browse-heading h1 {
-                font-size: 26px;
+            .clear-button {
+                min-height: 30px;
             }
 
-            .browse-container {
-                margin-top: 30px;
-                padding: 0 16px;
+            .items-grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+
+            .image-wrap {
+                height: 225px;
+            }
+
+            .results-heading h2 {
+                font-size: 16px;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .navbar {
+                align-items: flex-start;
+                flex-direction: column;
+                padding-top: 13px;
+                padding-bottom: 13px;
+                gap: 10px;
+            }
+
+            .nav-links {
+                width: 100%;
             }
         }
     </style>
@@ -365,83 +694,104 @@ function escapeFoundValue($value) {
 
 <body>
 
-<header class="browse-navbar">
+<header class="navbar">
 
-    <a href="../index.php" class="logo">
-        <span class="logo-icon">L</span>
-        Lost<span class="logo-highlight">Link</span>
+    <a href="../index.php" class="brand">
+        <span class="brand-icon">L</span>
+        <span>Lost<span class="brand-highlight">Link</span></span>
     </a>
 
-    <a href="dashboard.php" class="browse-back">
-        ← Back to Dashboard
-    </a>
+    <nav class="nav-links">
+        <a href="dashboard.php" class="nav-link">Dashboard</a>
+        <a href="browse_lost.php" class="nav-link">Browse Lost</a>
+        <a href="browse_found.php" class="nav-link active">Browse Found</a>
+        <a href="profile.php" class="nav-link">My Profile</a>
+    </nav>
 
 </header>
 
-<main>
+<main class="page-container">
 
-    <section class="browse-container">
+    <section class="hero">
 
-        <div class="browse-heading">
+        <div class="hero-content">
 
-            <span class="section-tag">FOUND ITEMS</span>
+            <span class="hero-label">FOUND SOMETHING?</span>
 
-            <h1>Browse Found Items</h1>
+            <h1>Give lost things a way home.</h1>
 
             <p>
-                Someone may have found what you lost.
-                Explore reported items and find yours.
+                Browse items found and reported by your university community.
+                Your missing belongings might already be waiting to be claimed.
             </p>
 
         </div>
 
-        <!-- Search and category filters -->
+        <div class="hero-decoration">L</div>
 
-        <form method="GET" action="browse_found.php" class="search-box">
+    </section>
+
+
+    <section class="search-panel">
+
+        <div class="search-panel-heading">
+            <h2>Find a found item</h2>
+            <p>Search by item name, description, brand, location or category.</p>
+        </div>
+
+        <form method="GET" action="browse_found.php" class="search-form">
 
             <input
-                type="text"
+                class="field"
+                type="search"
                 name="search"
-                placeholder="Search item name, brand or location..."
+                placeholder="Search items, brands or locations..."
                 value="<?php echo escapeFoundValue($search); ?>"
             >
 
-            <select name="category">
+            <select class="field" name="category">
 
                 <option value="">All Categories</option>
 
                 <?php foreach ($allowedCategories as $option): ?>
-
                     <option
                         value="<?php echo escapeFoundValue($option); ?>"
                         <?php echo ($category === $option) ? "selected" : ""; ?>
                     >
                         <?php echo escapeFoundValue($option); ?>
                     </option>
-
                 <?php endforeach; ?>
 
             </select>
 
             <button type="submit" class="search-button">
-                Search
+                Search Items
             </button>
 
             <a href="browse_found.php" class="clear-button">
-                Clear
+                Clear filters
             </a>
 
         </form>
 
+    </section>
+
+
+    <section>
+
         <div class="results-heading">
 
-            <h2>Recently Found Items</h2>
+            <div>
+                <h2>Recently Found Items</h2>
+                <p>Explore belongings recently reported by students.</p>
+            </div>
 
             <span class="results-count">
-                <?php echo $totalItems; ?> item(s) found
+                <?php echo $totalItems; ?> result(s)
             </span>
 
         </div>
+
 
         <div class="items-grid">
 
@@ -449,73 +799,103 @@ function escapeFoundValue($value) {
 
                 <?php while ($item = $result->fetch_assoc()): ?>
 
-                    <article class="found-card">
+                    <article class="item-card">
 
-                        <?php if (!empty($item["image_path"])): ?>
+                        <div class="image-wrap">
 
-                            <img
-                                src="../<?php echo escapeFoundValue($item["image_path"]); ?>"
-                                alt="<?php echo escapeFoundValue($item["item_name"]); ?>"
-                                class="item-image"
-                            >
+                            <?php if (!empty($item["image_path"])): ?>
 
-                        <?php else: ?>
+                                <img
+                                    src="../<?php echo escapeFoundValue($item["image_path"]); ?>"
+                                    alt="<?php echo escapeFoundValue($item["item_name"]); ?>"
+                                    class="item-image"
+                                    loading="lazy"
+                                >
 
-                            <div class="image-placeholder">
-                                📦
-                            </div>
+                            <?php else: ?>
 
-                        <?php endif; ?>
+                                <div class="image-placeholder">◈</div>
 
-                        <div class="found-card-content">
+                            <?php endif; ?>
+
+                            <span class="image-label">Found item</span>
+
+                        </div>
+
+
+                        <div class="item-content">
 
                             <span class="item-category">
                                 <?php echo escapeFoundValue($item["category"]); ?>
                             </span>
 
-                            <h3>
+                            <h3 class="item-title">
                                 <?php echo escapeFoundValue($item["item_name"]); ?>
                             </h3>
 
                             <p class="item-description">
-                                <?php echo escapeFoundValue($item["description"]); ?>
+                                <?php
+                                $description = $item["description"] ?? "";
+                                echo escapeFoundValue(
+                                    strlen($description) > 125
+                                        ? substr($description, 0, 125) . "..."
+                                        : $description
+                                );
+                                ?>
                             </p>
 
-                            <div class="item-info">
 
-                                <div>
-                                    <strong>Brand:</strong>
-                                    <?php echo escapeFoundValue($item["brand"] ?: "Not specified"); ?>
+                            <div class="item-details">
+
+                                <div class="detail-row">
+                                    <span class="detail-icon">◇</span>
+                                    <span>
+                                        <strong>Brand:</strong>
+                                        <?php echo escapeFoundValue($item["brand"] ?: "Not specified"); ?>
+                                    </span>
                                 </div>
 
-                                <div>
-                                    <strong>Colour:</strong>
-                                    <?php echo escapeFoundValue($item["color"]); ?>
+                                <div class="detail-row">
+                                    <span class="detail-icon">◉</span>
+                                    <span>
+                                        <strong>Colour:</strong>
+                                        <?php echo escapeFoundValue($item["color"] ?: "Not specified"); ?>
+                                    </span>
                                 </div>
 
-                                <div>
-                                    <strong>Found at:</strong>
-                                    <?php echo escapeFoundValue($item["location"]); ?>
+                                <div class="detail-row">
+                                    <span class="detail-icon">⌖</span>
+                                    <span>
+                                        <strong>Found at:</strong>
+                                        <?php echo escapeFoundValue($item["location"]); ?>
+                                    </span>
                                 </div>
 
-                                <div>
-                                    <strong>Reported by:</strong>
-                                    <?php echo escapeFoundValue($item["full_name"]); ?>
-                                </div>
-
-                                <div>
-                                    <strong>Date:</strong>
-                                    <?php echo date("d M Y", strtotime($item["created_at"])); ?>
+                                <div class="detail-row">
+                                    <span class="detail-icon">♙</span>
+                                    <span>
+                                        <strong>Reported by:</strong>
+                                        <?php echo escapeFoundValue($item["full_name"]); ?>
+                                    </span>
                                 </div>
 
                             </div>
 
-                            <a
-                                href="item_details.php?id=<?php echo (int) $item["item_id"]; ?>"
-                                class="view-details-link"
-                            >
-                                View Details →
-                            </a>
+
+                            <div class="card-footer">
+
+                                <span class="reported-date">
+                                    Reported <?php echo date("d M Y", strtotime($item["created_at"])); ?>
+                                </span>
+
+                                <a
+                                    href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
+                                    class="view-link"
+                                >
+                                    View Details →
+                                </a>
+
+                            </div>
 
                         </div>
 
@@ -527,12 +907,19 @@ function escapeFoundValue($value) {
 
                 <div class="empty-state">
 
-                    <h3>No Found Items Available</h3>
+                    <div class="empty-icon">◈</div>
+
+                    <h3>No matching found items</h3>
 
                     <p>
-                        There are no matching open found item reports.
-                        Try another search or category.
+                        We couldn't find any open found item reports matching
+                        your search. Try a different keyword or select
+                        another category.
                     </p>
+
+                    <a href="browse_found.php" class="empty-action">
+                        Clear Search
+                    </a>
 
                 </div>
 
@@ -544,8 +931,9 @@ function escapeFoundValue($value) {
 
 </main>
 
-<footer class="browse-footer">
-    &copy; <?php echo date("Y"); ?> LostLink | University Lost & Found
+
+<footer class="footer">
+    © <?php echo date("Y"); ?> LostLink · University Lost & Found Platform
 </footer>
 
 </body>

@@ -1,5 +1,6 @@
 
 <?php
+
 session_start();
 
 require_once __DIR__ . "/../config/database.php";
@@ -17,12 +18,15 @@ if (
 // Get item ID from URL
 $itemId = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
+$item = null;
+
 if (!$itemId || $itemId <= 0) {
+
     http_response_code(404);
-    $item = null;
+
 } else {
 
-    // Fetch one open lost item
+    // Fetch one open lost or found item
     $sql = "SELECT
                 items.item_id,
                 items.item_name,
@@ -33,12 +37,13 @@ if (!$itemId || $itemId <= 0) {
                 items.location,
                 items.image_path,
                 items.created_at,
+                items.item_type,
                 users.full_name
             FROM items
             INNER JOIN users
                 ON items.user_id = users.user_id
             WHERE items.item_id = ?
-                AND items.item_type = 'lost'
+                AND items.item_type IN ('lost', 'found')
                 AND items.item_status = 'open'
             LIMIT 1";
 
@@ -56,15 +61,27 @@ if (!$itemId || $itemId <= 0) {
     }
 }
 
+// Escape output safely
 function escapeValue($value) {
     return htmlspecialchars($value ?? "", ENT_QUOTES, "UTF-8");
 }
+
+// Determine correct listing page
+$listingPage = "browse_lost.php";
+$listingName = "Lost Items";
+
+if ($item && $item["item_type"] === "found") {
+    $listingPage = "browse_found.php";
+    $listingName = "Found Items";
+}
+
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -76,6 +93,7 @@ function escapeValue($value) {
     <link rel="stylesheet" href="../assets/css/style.css">
 
     <style>
+
         body {
             background: var(--cream);
             min-height: 100vh;
@@ -248,6 +266,7 @@ function escapeValue($value) {
         }
 
         @media (max-width: 700px) {
+
             .details-card {
                 grid-template-columns: 1fr;
             }
@@ -270,139 +289,184 @@ function escapeValue($value) {
                 margin-top: 25px;
                 padding: 0 15px;
             }
+
         }
+
     </style>
+
 </head>
 
 <body>
 
-<header class="details-navbar">
+    <header class="details-navbar">
 
-    <a href="../index.php" class="logo">
-        <span class="logo-icon">L</span>
-        Lost<span class="logo-highlight">Link</span>
-    </a>
+        <a href="../index.php" class="logo">
+            <span class="logo-icon">L</span>
+            Lost<span class="logo-highlight">Link</span>
+        </a>
 
-    <a href="browse_lost.php" class="details-back">
-        ← Browse Items
-    </a>
+        <a href="<?php echo $listingPage; ?>" class="details-back">
+            ← Browse Items
+        </a>
 
-</header>
+    </header>
 
-<main class="details-container">
+    <main class="details-container">
 
-    <?php if ($item): ?>
+        <?php if ($item): ?>
 
-        <article class="details-card">
+            <article class="details-card">
 
-            <div>
-                <?php if (!empty($item["image_path"])): ?>
+                <div>
 
-                    <img
-                        src="../<?php echo escapeValue($item["image_path"]); ?>"
-                        alt="<?php echo escapeValue($item["item_name"]); ?>"
-                        class="details-image"
-                    >
+                    <?php if (!empty($item["image_path"])): ?>
 
-                <?php else: ?>
+                        <img
+                            src="../<?php echo escapeValue($item["image_path"]); ?>"
+                            alt="<?php echo escapeValue($item["item_name"]); ?>"
+                            class="details-image"
+                        >
 
-                    <div class="details-placeholder">
-                        🔍
+                    <?php else: ?>
+
+                        <div class="details-placeholder">
+                            🔍
+                        </div>
+
+                    <?php endif; ?>
+
+                </div>
+
+                <div class="details-content">
+
+                    <span class="details-category">
+                        <?php echo escapeValue($item["category"]); ?>
+                    </span>
+
+                    <h1>
+                        <?php echo escapeValue($item["item_name"]); ?>
+                    </h1>
+
+                    <p class="details-description">
+                        <?php echo escapeValue($item["description"]); ?>
+                    </p>
+
+                    <div class="details-info">
+
+                        <div class="info-row">
+
+                            <span class="info-label">Brand</span>
+
+                            <span class="info-value">
+                                <?php echo escapeValue($item["brand"] ?: "Not specified"); ?>
+                            </span>
+
+                        </div>
+
+                        <div class="info-row">
+
+                            <span class="info-label">Colour</span>
+
+                            <span class="info-value">
+                                <?php echo escapeValue($item["color"] ?: "Not specified"); ?>
+                            </span>
+
+                        </div>
+
+                        <div class="info-row">
+
+                            <span class="info-label">
+                                <?php
+                                echo $item["item_type"] === "found"
+                                    ? "Found at"
+                                    : "Last seen at";
+                                ?>
+                            </span>
+
+                            <span class="info-value">
+                                <?php echo escapeValue($item["location"]); ?>
+                            </span>
+
+                        </div>
+
+                        <div class="info-row">
+
+                            <span class="info-label">Date reported</span>
+
+                            <span class="info-value">
+                                <?php echo date("d M Y", strtotime($item["created_at"])); ?>
+                            </span>
+
+                        </div>
+
+                        <div class="info-row">
+
+                            <span class="info-label">Report type</span>
+
+                            <span class="info-value">
+                                <?php echo ucfirst(escapeValue($item["item_type"])); ?>
+                            </span>
+
+                        </div>
+
                     </div>
 
-                <?php endif; ?>
-            </div>
+                    <h3 class="reported-heading">
+                        Report Information
+                    </h3>
 
-            <div class="details-content">
+                    <div class="reported-info">
 
-                <span class="details-category">
-                    <?php echo escapeValue($item["category"]); ?>
-                </span>
+                        <strong>Reported by:</strong>
+                        <?php echo escapeValue($item["full_name"]); ?>
 
-                <h1>
-                    <?php echo escapeValue($item["item_name"]); ?>
-                </h1>
+                        <br>
 
-                <p class="details-description">
-                    <?php echo escapeValue($item["description"]); ?>
+                        <strong>Report ID:</strong>
+                        #<?php echo (int) $item["item_id"]; ?>
+
+                    </div>
+
+                    <a href="<?php echo $listingPage; ?>" class="back-button">
+                        ← Back to <?php echo $listingName; ?>
+                    </a>
+
+                </div>
+
+            </article>
+
+        <?php else: ?>
+
+            <div class="not-found">
+
+                <h1>Item Not Found</h1>
+
+                <p>
+                    This item may have been removed or is no longer available.
                 </p>
 
-                <div class="details-info">
-
-                    <div class="info-row">
-                        <span class="info-label">Brand</span>
-                        <span class="info-value">
-                            <?php echo escapeValue($item["brand"] ?: "Not specified"); ?>
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="info-label">Colour</span>
-                        <span class="info-value">
-                            <?php echo escapeValue($item["color"] ?: "Not specified"); ?>
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="info-label">Last seen location</span>
-                        <span class="info-value">
-                            <?php echo escapeValue($item["location"]); ?>
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="info-label">Date reported</span>
-                        <span class="info-value">
-                            <?php echo date("d M Y", strtotime($item["created_at"])); ?>
-                        </span>
-                    </div>
-
-                </div>
-
-                <h3 class="reported-heading">Report Information</h3>
-
-                <div class="reported-info">
-                    <strong>Reported by:</strong>
-                    <?php echo escapeValue($item["full_name"]); ?>
-                    <br>
-
-                    <strong>Report ID:</strong>
-                    #<?php echo (int) $item["item_id"]; ?>
-                </div>
-
                 <a href="browse_lost.php" class="back-button">
-                    ← Back to Lost Items
+                    Browse Lost Items
+                </a>
+
+                <a href="browse_found.php" class="back-button">
+                    Browse Found Items
                 </a>
 
             </div>
 
-        </article>
+        <?php endif; ?>
 
-    <?php else: ?>
+    </main>
 
-        <div class="not-found">
+    <footer class="details-footer">
 
-            <h1>Item Not Found</h1>
+        © <?php echo date("Y"); ?> LostLink | University Lost & Found
 
-            <p>
-                This item may have been removed or is no longer available.
-            </p>
-
-            <a href="browse_lost.php" class="back-button">
-                Browse Lost Items
-            </a>
-
-        </div>
-
-    <?php endif; ?>
-
-</main>
-
-<footer class="details-footer">
-    © <?php echo date("Y"); ?> LostLink | University Lost & Found
-</footer>
+    </footer>
 
 </body>
+
 </html>
 
 <?php
