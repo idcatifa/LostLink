@@ -937,6 +937,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
 </footer>
 
 </body>
+<?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
 </html>
 
 <?php

@@ -466,6 +466,7 @@ if ($item && $item["item_type"] === "found") {
     </footer>
 
 </body>
+<?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
 
 </html>
 
