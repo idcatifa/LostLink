@@ -32,7 +32,6 @@ $stmt = $conn->prepare(
 
 $stmt->bind_param("i", $userId);
 $stmt->execute();
-
 $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
@@ -80,7 +79,6 @@ if (!empty($user["profile_image"])) {
     --ink: #263a30;
     --muted: #87948c;
     --border: #e8ece7;
-    --white: #fff;
 }
 
 * {
@@ -407,6 +405,52 @@ a {
     background: #fdecec;
 }
 
+/* Danger Zone */
+.danger-panel {
+    margin-top: 22px;
+    border-color: #f0d5d5;
+}
+
+.danger-panel h3 {
+    color: #a83232;
+}
+
+.danger-description {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+    margin: 12px 0 22px;
+}
+
+.confirm-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 12px;
+    margin-bottom: 20px;
+    line-height: 1.6;
+}
+
+.confirm-row input {
+    margin-top: 3px;
+}
+
+.delete-btn {
+    background: #a83232;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 13px 20px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.delete-btn:hover {
+    background: #842525;
+}
+
 .footer {
     text-align: center;
     color: #9ba59e;
@@ -659,6 +703,67 @@ a {
 
             </div>
 
+            <!-- DANGER ZONE -->
+            <section class="panel danger-panel">
+
+                <h3>Danger Zone</h3>
+
+                <p class="danger-description">
+                    Deactivate your LostLink account. Your personal
+                    information will be anonymized, but your existing
+                    lost/found reports and claim history will remain
+                    available to preserve important records.
+                </p>
+
+                <form
+                    action="delete_account.php"
+                    method="POST"
+                    onsubmit="return confirm('Are you sure you want to deactivate your account? This action cannot be undone.');"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= e($_SESSION["csrf_token"]) ?>"
+                    >
+
+                    <div class="form-group">
+                        <label for="delete_password">
+                            Confirm Your Password
+                        </label>
+
+                        <input
+                            type="password"
+                            id="delete_password"
+                            name="password"
+                            placeholder="Enter your current password"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <label class="confirm-row">
+                        <input
+                            type="checkbox"
+                            name="confirm_delete"
+                            value="1"
+                            required
+                        >
+
+                        <span>
+                            I understand that my account will be deactivated
+                            and I will no longer be able to log in.
+                        </span>
+                    </label>
+
+                    <button type="submit" class="delete-btn">
+                        Delete My Account
+                    </button>
+
+                </form>
+
+            </section>
+
             <footer class="footer">
                 © <?= date("Y") ?> LostLink | University Lost & Found
             </footer>
@@ -669,6 +774,7 @@ a {
 
 </div>
 
-</body>
 <?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
+
+</body>
 </html>

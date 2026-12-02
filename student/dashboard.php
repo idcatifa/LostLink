@@ -1159,6 +1159,10 @@ button, input {
                 <span class="nav-icon">▤</span>
                 My Reports
             </a>
+            <a href="manage_claims.php">
+    <span class="nav-icon">✓</span>
+    My Item Claims
+</a>
 
         </nav>
 
