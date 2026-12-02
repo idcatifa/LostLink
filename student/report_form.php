@@ -26,8 +26,8 @@ $pageTitle = $isLost ? "Report a Lost Item" : "Report a Found Item";
 $eyebrow = $isLost ? "REUNITING YOU WITH YOUR BELONGINGS" : "HELP SOMEONE FIND THEIR BELONGING";
 $heroTitle = $isLost ? "Let's find what you've lost." : "You found something. Let's reunite it.";
 $heroDescription = $isLost
-    ? "Share the details of your missing item with your campus community. Every detail brings it one step closer."
-    : "Your small act of reporting could make someone's day. Tell us what you found so its owner can reconnect with it.";
+    ? "Share the details of your missing item with your campus community."
+    : "Your small act of reporting could make someone's day.";
 
 $successMessage = $isLost
     ? "Your lost item report has been published successfully."
@@ -69,12 +69,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $postedToken = $_POST["csrf_token"] ?? "";
 
-    if (
-        !is_string($postedToken) ||
-        !hash_equals($_SESSION["csrf_token"], $postedToken)
-    ) {
+    if (!is_string($postedToken) || !hash_equals($_SESSION["csrf_token"], $postedToken)) {
         $error = "Your session token is invalid. Please refresh the page.";
-
     } else {
 
         $itemName = trim($_POST["item_name"] ?? "");
@@ -83,159 +79,129 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $brand = trim($_POST["brand"] ?? "");
         $color = trim($_POST["color"] ?? "");
         $location = trim($_POST["location"] ?? "");
-
+        $latitude = $_POST["latitude"] ?? "";
+        $longitude = $_POST["longitude"] ?? "";
         $userId = (int)$_SESSION["user_id"];
 
         if (
-            $itemName === "" ||
-            $description === "" ||
-            $category === "" ||
-            $color === "" ||
-            $location === ""
+            $latitude === "" || $longitude === "" ||
+            !is_numeric($latitude) || !is_numeric($longitude) ||
+            $latitude < -90 || $latitude > 90 ||
+            $longitude < -180 || $longitude > 180
         ) {
-            $error = "Please complete all required fields.";
-
-        } elseif (!in_array($category, $categories, true)) {
-            $error = "Please select a valid item category.";
-
-        } elseif (
-            strlen($itemName) > 150 ||
-            strlen($category) > 100 ||
-            strlen($brand) > 100 ||
-            strlen($color) > 50 ||
-            strlen($location) > 150
-        ) {
-            $error = "One or more fields exceed the allowed length.";
-
+            $error = "Please select your item's exact location on the map.";
         } else {
+            $latitude = (string)$latitude;
+            $longitude = (string)$longitude;
+        }
 
-            $imagePath = null;
-            $uploadedFile = null;
-
+        if ($error === "") {
             if (
-                isset($_FILES["item_image"]) &&
-                $_FILES["item_image"]["error"] !== UPLOAD_ERR_NO_FILE
+                $itemName === "" || $description === "" ||
+                $category === "" || $color === "" || $location === ""
             ) {
-                $file = $_FILES["item_image"];
+                $error = "Please complete all required fields.";
+            } elseif (!in_array($category, $categories, true)) {
+                $error = "Please select a valid item category.";
+            } elseif (
+                strlen($itemName) > 150 ||
+                strlen($category) > 100 ||
+                strlen($brand) > 100 ||
+                strlen($color) > 50 ||
+                strlen($location) > 150
+            ) {
+                $error = "One or more fields exceed the allowed length.";
+            }
+        }
 
-                if ($file["error"] !== UPLOAD_ERR_OK) {
-                    $error = "Image upload failed. Please try again.";
+        $imagePath = null;
+        $uploadedFile = null;
 
-                } elseif ($file["size"] > 5 * 1024 * 1024) {
-                    $error = "Image must be smaller than 5 MB.";
+        if ($error === "" && isset($_FILES["item_image"]) &&
+            $_FILES["item_image"]["error"] !== UPLOAD_ERR_NO_FILE) {
 
+            $file = $_FILES["item_image"];
+
+            if ($file["error"] !== UPLOAD_ERR_OK) {
+                $error = "Image upload failed. Please try again.";
+            } elseif ($file["size"] > 5 * 1024 * 1024) {
+                $error = "Image must be smaller than 5 MB.";
+            } else {
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mimeType = $finfo->file($file["tmp_name"]);
+
+                $allowedTypes = [
+                    "image/jpeg" => "jpg",
+                    "image/png" => "png",
+                    "image/webp" => "webp"
+                ];
+
+                if (!isset($allowedTypes[$mimeType]) ||
+                    getimagesize($file["tmp_name"]) === false) {
+                    $error = "Only valid JPG, PNG and WEBP images are allowed.";
                 } else {
+                    $uploadDirectory = __DIR__ . "/../uploads/";
 
-                    $finfo = new finfo(FILEINFO_MIME_TYPE);
-                    $mimeType = $finfo->file($file["tmp_name"]);
-
-                    $allowedTypes = [
-                        "image/jpeg" => "jpg",
-                        "image/png" => "png",
-                        "image/webp" => "webp"
-                    ];
-
-                    if (
-                        !isset($allowedTypes[$mimeType]) ||
-                        getimagesize($file["tmp_name"]) === false
-                    ) {
-                        $error = "Only valid JPG, PNG and WEBP images are allowed.";
-
+                    if (!is_dir($uploadDirectory) &&
+                        !mkdir($uploadDirectory, 0755, true)) {
+                        $error = "Could not create the upload folder.";
                     } else {
+                        $fileName = bin2hex(random_bytes(16)) . "." . $allowedTypes[$mimeType];
+                        $uploadedFile = $uploadDirectory . $fileName;
 
-                        $uploadDirectory = __DIR__ . "/../uploads/";
-
-                        if (
-                            !is_dir($uploadDirectory) &&
-                            !mkdir($uploadDirectory, 0755, true)
-                        ) {
-                            $error = "Could not create the upload folder.";
-
+                        if (move_uploaded_file($file["tmp_name"], $uploadedFile)) {
+                            $imagePath = "uploads/" . $fileName;
                         } else {
-
-                            $fileName = bin2hex(random_bytes(16))
-                                . "." . $allowedTypes[$mimeType];
-
-                            $uploadedFile = $uploadDirectory . $fileName;
-
-                            if (
-                                move_uploaded_file(
-                                    $file["tmp_name"],
-                                    $uploadedFile
-                                )
-                            ) {
-                                $imagePath = "uploads/" . $fileName;
-                            } else {
-                                $error = "Could not save your uploaded image.";
-                                $uploadedFile = null;
-                            }
+                            $error = "Could not save your uploaded image.";
+                            $uploadedFile = null;
                         }
                     }
                 }
             }
+        }
 
-            if ($error === "") {
+        if ($error === "") {
+            $sql = "INSERT INTO items
+                (user_id, item_name, description, category, brand, color,
+                 location, item_type, image_path, latitude, longitude)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-                $sql = "INSERT INTO items
-                    (user_id, item_name, description, category,
-                     brand, color, location, item_type, image_path)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            $stmt = $conn->prepare($sql);
 
-                $stmt = $conn->prepare($sql);
+            if ($stmt) {
+                $stmt->bind_param(
+                    "i" . str_repeat("s", 10),
+                    $userId, $itemName, $description, $category,
+                    $brand, $color, $location, $reportType,
+                    $imagePath, $latitude, $longitude
+                );
 
-                if ($stmt) {
+                if ($stmt->execute()) {
+                    $stmt->close();
+                    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 
-                    $stmt->bind_param(
-                        "issssssss",
-                        $userId,
-                        $itemName,
-                        $description,
-                        $category,
-                        $brand,
-                        $color,
-                        $location,
-                        $reportType,
-                        $imagePath
+                    header(
+                        "Location: " .
+                        ($isLost ? "report_lost.php" : "report_found.php") .
+                        "?success=1"
                     );
-
-                    if ($stmt->execute()) {
-
-                        $stmt->close();
-
-                        $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-
-                        header(
-                            "Location: " .
-                            ($isLost ? "report_lost.php" : "report_found.php") .
-                            "?success=1"
-                        );
-                        exit();
-
-                    } else {
-
-                        if ($uploadedFile && file_exists($uploadedFile)) {
-                            unlink($uploadedFile);
-                        }
-
-                        $error = "Your report could not be saved. Please try again.";
-                        $stmt->close();
-                    }
-
-                } else {
-
-                    if ($uploadedFile && file_exists($uploadedFile)) {
-                        unlink($uploadedFile);
-                    }
-
-                    $error = "A database error occurred. Please try again later.";
+                    exit();
                 }
+
+                $stmt->close();
+                $error = "Your report could not be saved. Please try again.";
+            } else {
+                $error = "A database error occurred. Please try again later.";
+            }
+
+            if ($error !== "" && $uploadedFile && file_exists($uploadedFile)) {
+                unlink($uploadedFile);
             }
         }
     }
 }
 
 $success = isset($_GET["success"]) && $_GET["success"] === "1";
-
 $studentName = $_SESSION["full_name"] ?? "Student";
 $studentInitial = strtoupper(substr($studentName, 0, 1));
 ?>
@@ -250,9 +216,11 @@ $studentInitial = strtoupper(substr($studentName, 0, 1));
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
+
 :root {
     --green: #174D38;
     --green-dark: #103B2A;
@@ -263,8 +231,6 @@ $studentInitial = strtoupper(substr($studentName, 0, 1));
     --ink: #263A30;
     --muted: #87948C;
     --border: #E5EAE4;
-    --red: #B83E3E;
-    --shadow: 0 18px 50px rgba(26, 55, 39, .07);
 }
 
 * {
@@ -289,12 +255,6 @@ button, input, textarea, select {
     font: inherit;
 }
 
-.app {
-    min-height: 100vh;
-}
-
-/* SIDEBAR */
-
 .sidebar {
     width: 255px;
     background: var(--green-dark);
@@ -305,6 +265,10 @@ button, input, textarea, select {
     display: flex;
     flex-direction: column;
     z-index: 50;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
 }
 
 .brand {
@@ -323,7 +287,6 @@ button, input, textarea, select {
     border-radius: 12px;
     display: grid;
     place-items: center;
-    font-family: 'Plus Jakarta Sans', sans-serif;
     font-weight: 800;
     font-size: 21px;
 }
@@ -332,7 +295,6 @@ button, input, textarea, select {
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 20px;
     font-weight: 800;
-    letter-spacing: -.8px;
 }
 
 .brand-name span {
@@ -362,17 +324,15 @@ button, input, textarea, select {
     border-radius: 11px;
     font-size: 13px;
     font-weight: 600;
-    transition: .2s ease;
 }
 
-.nav-link:hover {
-    background: rgba(255,255,255,.08);
+.nav-link:hover,
+.nav-link.active {
+    background: rgba(255,255,255,.13);
     color: white;
 }
 
 .nav-link.active {
-    background: rgba(255,255,255,.13);
-    color: white;
     box-shadow: inset 3px 0 var(--gold);
 }
 
@@ -422,7 +382,8 @@ button, input, textarea, select {
     padding: 18px 5px 0;
 }
 
-.user-avatar {
+.user-avatar,
+.top-profile {
     width: 36px;
     height: 36px;
     border-radius: 50%;
@@ -448,8 +409,6 @@ button, input, textarea, select {
     font-size: 10px;
 }
 
-/* MAIN */
-
 .main {
     margin-left: 255px;
     min-height: 100vh;
@@ -457,7 +416,7 @@ button, input, textarea, select {
 
 .topbar {
     height: 76px;
-    background: rgba(255,255,255,.88);
+    background: rgba(255,255,255,.9);
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -466,7 +425,6 @@ button, input, textarea, select {
     position: sticky;
     top: 0;
     z-index: 30;
-    backdrop-filter: blur(14px);
 }
 
 .breadcrumb {
@@ -476,7 +434,6 @@ button, input, textarea, select {
 
 .breadcrumb strong {
     color: var(--green);
-    font-weight: 700;
 }
 
 .topbar-right {
@@ -501,18 +458,9 @@ button, input, textarea, select {
 }
 
 .top-profile {
-    width: 35px;
-    height: 35px;
     background: var(--green-light);
     color: var(--green);
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    font-weight: 800;
 }
-
-/* PAGE */
 
 .content {
     max-width: 1450px;
@@ -541,7 +489,6 @@ button, input, textarea, select {
     font-size: clamp(27px, 3vw, 38px);
     letter-spacing: -1.5px;
     color: var(--green-dark);
-    line-height: 1.2;
     margin-bottom: 9px;
 }
 
@@ -556,14 +503,11 @@ button, input, textarea, select {
     color: var(--green);
     font-size: 12px;
     font-weight: 700;
-    white-space: nowrap;
     padding: 11px 15px;
     background: white;
     border: 1px solid var(--border);
     border-radius: 10px;
 }
-
-/* HERO STRIP */
 
 .hero-strip {
     background: var(--green);
@@ -575,26 +519,6 @@ button, input, textarea, select {
     justify-content: space-between;
     gap: 20px;
     margin-bottom: 25px;
-    position: relative;
-    overflow: hidden;
-}
-
-.hero-strip::after {
-    content: "";
-    position: absolute;
-    width: 210px;
-    height: 210px;
-    border: 1px solid rgba(255,255,255,.11);
-    border-radius: 50%;
-    right: 8%;
-    top: -125px;
-    box-shadow: 0 0 0 25px rgba(255,255,255,.025),
-                0 0 0 50px rgba(255,255,255,.02);
-}
-
-.hero-copy {
-    position: relative;
-    z-index: 1;
 }
 
 .hero-copy span {
@@ -614,30 +538,28 @@ button, input, textarea, select {
     color: rgba(255,255,255,.7);
     font-size: 11px;
     line-height: 1.6;
-    max-width: 560px;
 }
 
 .hero-symbol {
     width: 57px;
     height: 57px;
-    flex-shrink: 0;
     background: rgba(255,255,255,.1);
-    border: 1px solid rgba(255,255,255,.16);
     border-radius: 17px;
     display: grid;
     place-items: center;
     color: var(--gold);
     font-size: 26px;
-    position: relative;
-    z-index: 1;
 }
 
-/* PROGRESS */
-
-.progress-card {
+.progress-card,
+.form-section,
+.side-card {
     background: white;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 15px;
+}
+
+.progress-card {
     padding: 19px 23px;
     margin-bottom: 23px;
 }
@@ -645,8 +567,6 @@ button, input, textarea, select {
 .progress-top {
     display: flex;
     justify-content: space-between;
-    gap: 15px;
-    align-items: center;
     margin-bottom: 13px;
 }
 
@@ -671,11 +591,8 @@ button, input, textarea, select {
     width: 0%;
     height: 100%;
     background: var(--gold);
-    border-radius: 20px;
-    transition: width .25s ease;
+    transition: width .25s;
 }
-
-/* GRID */
 
 .form-layout {
     display: grid;
@@ -689,21 +606,12 @@ button, input, textarea, select {
     gap: 18px;
 }
 
-.form-section,
-.side-card {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    box-shadow: 0 5px 22px rgba(26,55,39,.025);
-}
-
 .form-section {
     padding: 25px;
 }
 
 .section-heading {
     display: flex;
-    align-items: flex-start;
     gap: 12px;
     padding-bottom: 19px;
     margin-bottom: 20px;
@@ -778,7 +686,6 @@ button, input, textarea, select {
     outline: none;
     padding: 12px 13px;
     font-size: 12px;
-    transition: .2s ease;
 }
 
 .field input,
@@ -800,11 +707,6 @@ button, input, textarea, select {
     box-shadow: 0 0 0 3px rgba(23,77,56,.07);
 }
 
-.field input::placeholder,
-.field textarea::placeholder {
-    color: #AAB3AC;
-}
-
 .field small {
     display: block;
     margin-top: 7px;
@@ -813,8 +715,6 @@ button, input, textarea, select {
     line-height: 1.6;
 }
 
-/* UPLOAD */
-
 .upload-zone {
     border: 1.5px dashed #C9D6CB;
     background: #FAFCF9;
@@ -822,7 +722,6 @@ button, input, textarea, select {
     padding: 25px 15px;
     text-align: center;
     cursor: pointer;
-    transition: .2s ease;
     display: block;
 }
 
@@ -904,8 +803,6 @@ button, input, textarea, select {
     font-weight: 700;
 }
 
-/* SIDEPANEL */
-
 .form-sidebar {
     display: grid;
     gap: 16px;
@@ -933,10 +830,6 @@ button, input, textarea, select {
     font-size: 10px;
 }
 
-.summary-row:last-child {
-    border-bottom: 0;
-}
-
 .summary-row span:first-child {
     color: var(--muted);
 }
@@ -951,7 +844,6 @@ button, input, textarea, select {
 
 .summary-status {
     display: inline-flex;
-    align-items: center;
     gap: 6px;
     background: var(--green-light);
     color: var(--green);
@@ -1018,8 +910,6 @@ button, input, textarea, select {
     line-height: 1.7;
 }
 
-/* ACTIONS */
-
 .form-actions {
     display: flex;
     align-items: center;
@@ -1043,16 +933,11 @@ button, input, textarea, select {
     font-size: 11px;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 7px 17px rgba(23,77,56,.16);
-    transition: .2s ease;
 }
 
 .submit-button:hover {
     background: var(--green-dark);
-    transform: translateY(-2px);
 }
-
-/* ALERTS */
 
 .alert {
     padding: 14px 16px;
@@ -1068,19 +953,12 @@ button, input, textarea, select {
     border: 1px solid #F4D6D6;
 }
 
-.alert-success {
-    background: #EAF5EC;
-    color: #24633A;
-    border: 1px solid #D6E9DA;
-}
-
 .success-panel {
     background: white;
     border: 1px solid var(--border);
     border-radius: 17px;
     padding: 50px 25px;
     text-align: center;
-    box-shadow: var(--shadow);
 }
 
 .success-icon {
@@ -1134,8 +1012,6 @@ button, input, textarea, select {
     color: var(--green);
 }
 
-/* MOBILE */
-
 .mobile-menu-button {
     display: none;
     border: 1px solid var(--border);
@@ -1167,7 +1043,7 @@ button, input, textarea, select {
 @media (max-width: 850px) {
     .sidebar {
         transform: translateX(-100%);
-        transition: transform .25s ease;
+        transition: transform .25s;
     }
 
     .sidebar.open {
@@ -1283,10 +1159,10 @@ button, input, textarea, select {
     }
 }
 </style>
+
 </head>
 
 <body>
-
 <div class="app">
 
 <aside class="sidebar" id="sidebar">
@@ -1308,21 +1184,19 @@ button, input, textarea, select {
         </a>
 
         <a href="browse_found.php" class="nav-link">
-            <span class="nav-icon">◇</span> Browse Found Items
+            <span class="nav-icon">⌖</span> Browse Found Items
         </a>
     </nav>
 
     <div class="nav-label" style="margin-top:30px;">REPORTS</div>
 
     <nav class="nav-menu">
-        <a href="report_lost.php"
-           class="nav-link <?php echo $isLost ? "active" : ""; ?>">
-            <span class="nav-icon">↗</span> Report Lost Item
+        <a href="report_lost.php" class="nav-link <?php echo $isLost ? "active" : ""; ?>">
+            <span class="nav-icon">!</span> Report Lost Item
         </a>
 
-        <a href="report_found.php"
-           class="nav-link <?php echo !$isLost ? "active" : ""; ?>">
-            <span class="nav-icon">＋</span> Report Found Item
+        <a href="report_found.php" class="nav-link <?php echo !$isLost ? "active" : ""; ?>">
+            <span class="nav-icon">+</span> Report Found Item
         </a>
 
         <a href="my_reports.php" class="nav-link">
@@ -1334,28 +1208,33 @@ button, input, textarea, select {
 
     <nav class="nav-menu">
         <a href="profile.php" class="nav-link">
-            <span class="nav-icon">◎</span> My Profile
+            <span class="nav-icon">◉</span> My Profile
         </a>
 
         <a href="../index.php" class="nav-link">
-            <span class="nav-icon">↗</span> Visit Homepage
+            <span class="nav-icon">⌂</span> Visit Homepage
         </a>
     </nav>
 
     <div class="sidebar-bottom">
+
         <div class="sidebar-help">
             <strong>Every detail matters.</strong>
-            <p>Accurate descriptions help the right person recognise an item and reconnect with it.</p>
-            <a href="browse_found.php">Explore the community →</a>
+            <p>Accurate descriptions help the right person recognise an item.</p>
+            <a href="browse_found.php">Explore the community &rarr;</a>
         </div>
 
         <a href="profile.php" class="sidebar-user">
-            <span class="user-avatar"><?php echo reportEscape($studentInitial); ?></span>
+            <span class="user-avatar">
+                <?php echo reportEscape($studentInitial); ?>
+            </span>
+
             <span class="user-info">
                 <strong><?php echo reportEscape($studentName); ?></strong>
                 <span>Student account</span>
             </span>
         </a>
+
     </div>
 
 </aside>
@@ -1367,7 +1246,12 @@ button, input, textarea, select {
     <header class="topbar">
 
         <div class="topbar-left">
-            <button class="mobile-menu-button" id="menuButton" type="button">☰</button>
+            <button
+                class="mobile-menu-button"
+                id="menuButton"
+                type="button"
+                aria-label="Open navigation"
+            >&#9776;</button>
 
             <div class="breadcrumb">
                 Workspace &nbsp;/&nbsp; Reports &nbsp;/&nbsp;
@@ -1376,6 +1260,7 @@ button, input, textarea, select {
         </div>
 
         <div class="topbar-right">
+
             <div class="secure-label">
                 <span class="secure-dot"></span>
                 Secure student workspace
@@ -1384,6 +1269,7 @@ button, input, textarea, select {
             <a href="profile.php" class="top-profile">
                 <?php echo reportEscape($studentInitial); ?>
             </a>
+
         </div>
 
     </header>
@@ -1391,93 +1277,143 @@ button, input, textarea, select {
     <div class="content">
 
         <div class="page-heading">
+
             <div>
-                <div class="eyebrow"><?php echo reportEscape($eyebrow); ?></div>
+                <div class="eyebrow">
+                    <?php echo reportEscape($eyebrow); ?>
+                </div>
+
                 <h1><?php echo reportEscape($pageTitle); ?></h1>
+
                 <p><?php echo reportEscape($heroDescription); ?></p>
             </div>
 
-            <a href="dashboard.php" class="back-link">← Back to dashboard</a>
+            <a href="dashboard.php" class="back-link">
+                &larr; Back to dashboard
+            </a>
+
         </div>
 
         <section class="hero-strip">
+
             <div class="hero-copy">
+
                 <span>LOSTLINK COMMUNITY</span>
+
                 <h2><?php echo reportEscape($heroTitle); ?></h2>
+
                 <p>
                     <?php echo $isLost
                         ? "The more accurately you describe your item, the easier it is for someone to recognise it."
-                        : "A clear report helps the rightful owner identify their belonging and contact the right person."; ?>
+                        : "A clear report helps the rightful owner identify their belonging."; ?>
                 </p>
+
             </div>
 
             <div class="hero-symbol">
-                <?php echo $isLost ? "⌕" : "✦"; ?>
+                <?php echo $isLost ? "&#8981;" : "&#10022;"; ?>
             </div>
+
         </section>
 
         <?php if ($success): ?>
 
             <section class="success-panel">
-                <div class="success-icon">✓</div>
+
+                <div class="success-icon">&#10003;</div>
+
                 <h2>Report submitted successfully!</h2>
-                <p><?php echo reportEscape($successMessage); ?> Thank you for helping make your campus community more connected.</p>
+
+                <p>
+                    <?php echo reportEscape($successMessage); ?>
+                    Thank you for helping your campus community.
+                </p>
 
                 <div class="success-actions">
-                    <a href="dashboard.php" class="primary-link">Go to Dashboard</a>
-                    <a href="my_reports.php" class="secondary-link">View My Reports</a>
-                    <a href="<?php echo $isLost ? "report_lost.php" : "report_found.php"; ?>" class="secondary-link">Submit Another</a>
+
+                    <a href="dashboard.php" class="primary-link">
+                        Go to Dashboard
+                    </a>
+
+                    <a href="my_reports.php" class="secondary-link">
+                        View My Reports
+                    </a>
+
+                    <a
+                        href="<?php echo $isLost ? "report_lost.php" : "report_found.php"; ?>"
+                        class="secondary-link"
+                    >
+                        Submit Another
+                    </a>
+
                 </div>
+
             </section>
 
         <?php else: ?>
 
             <?php if ($error !== ""): ?>
+
                 <div class="alert alert-error">
                     <strong>Something needs your attention.</strong><br>
                     <?php echo reportEscape($error); ?>
                 </div>
+
             <?php endif; ?>
 
             <section class="progress-card">
+
                 <div class="progress-top">
                     <strong>Report completion</strong>
                     <span id="progressText">0% completed</span>
                 </div>
+
                 <div class="progress-track">
                     <div class="progress-fill" id="progressFill"></div>
                 </div>
+
             </section>
 
-            <form method="POST"
-                  action=""
-                  enctype="multipart/form-data"
-                  id="reportForm">
+            <form
+                method="POST"
+                action=""
+                enctype="multipart/form-data"
+                id="reportForm"
+            >
 
-                <input type="hidden"
-                       name="csrf_token"
-                       value="<?php echo reportEscape($_SESSION["csrf_token"]); ?>">
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?php echo reportEscape($_SESSION["csrf_token"]); ?>"
+                >
 
                 <div class="form-layout">
 
                     <div class="form-main">
 
-                        <!-- SECTION 01 -->
+                        <!-- SECTION 01: ITEM IDENTIFICATION -->
 
                         <section class="form-section">
 
                             <div class="section-heading">
+
                                 <div class="section-number">01</div>
+
                                 <div>
                                     <h3>Item identification</h3>
                                     <p>Start with the basic information that helps identify the item.</p>
                                 </div>
+
                             </div>
 
                             <div class="form-grid">
 
                                 <div class="field full">
-                                    <label for="item_name">Item name <span class="required">*</span></label>
+
+                                    <label for="item_name">
+                                        Item name <span class="required">*</span>
+                                    </label>
+
                                     <input
                                         type="text"
                                         id="item_name"
@@ -1487,27 +1423,44 @@ button, input, textarea, select {
                                         value="<?php echo reportEscape($itemName); ?>"
                                         required
                                     >
-                                    <small>Use a clear name rather than a general word such as "phone" or "bag".</small>
+
+                                    <small>
+                                        Use a clear name rather than a general word such as "phone" or "bag".
+                                    </small>
+
                                 </div>
 
                                 <div class="field">
-                                    <label for="category">Category <span class="required">*</span></label>
+
+                                    <label for="category">
+                                        Category <span class="required">*</span>
+                                    </label>
+
                                     <select id="category" name="category" required>
+
                                         <option value="">Choose a category</option>
 
                                         <?php foreach ($categories as $option): ?>
+
                                             <option
                                                 value="<?php echo reportEscape($option); ?>"
                                                 <?php echo $category === $option ? "selected" : ""; ?>
                                             >
                                                 <?php echo reportEscape($option); ?>
                                             </option>
+
                                         <?php endforeach; ?>
+
                                     </select>
+
                                 </div>
 
                                 <div class="field">
-                                    <label for="brand">Brand <span class="optional">(Optional)</span></label>
+
+                                    <label for="brand">
+                                        Brand <span class="optional">(Optional)</span>
+                                    </label>
+
                                     <input
                                         type="text"
                                         id="brand"
@@ -1516,10 +1469,15 @@ button, input, textarea, select {
                                         placeholder="e.g. Apple, Samsung, HP"
                                         value="<?php echo reportEscape($brand); ?>"
                                     >
+
                                 </div>
 
                                 <div class="field">
-                                    <label for="color">Colour <span class="required">*</span></label>
+
+                                    <label for="color">
+                                        Colour <span class="required">*</span>
+                                    </label>
+
                                     <input
                                         type="text"
                                         id="color"
@@ -1529,13 +1487,16 @@ button, input, textarea, select {
                                         value="<?php echo reportEscape($color); ?>"
                                         required
                                     >
+
                                 </div>
 
                                 <div class="field">
+
                                     <label for="location">
                                         <?php echo reportEscape($locationLabel); ?>
                                         <span class="required">*</span>
                                     </label>
+
                                     <input
                                         type="text"
                                         id="location"
@@ -1545,68 +1506,158 @@ button, input, textarea, select {
                                         value="<?php echo reportEscape($location); ?>"
                                         required
                                     >
-                                    <small><?php echo reportEscape($locationHint); ?></small>
+
+                                    <small>
+                                        <?php echo reportEscape($locationHint); ?>
+                                    </small>
+
                                 </div>
 
                             </div>
 
                         </section>
 
-                        <!-- SECTION 02 -->
+                        <!-- SECTION 02: MAP LOCATION -->
 
                         <section class="form-section">
 
                             <div class="section-heading">
+
                                 <div class="section-number">02</div>
+
+                                <div>
+                                    <h3>Choose location on map</h3>
+                                    <p>
+                                        Click the map to mark the exact place where the item was lost or found.
+                                    </p>
+                                </div>
+
+                            </div>
+
+                            <div
+                                id="lostlink-map"
+                                style="height:330px;width:100%;border-radius:12px;z-index:1;"
+                            ></div>
+
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:13px;">
+
+                                <button
+                                    type="button"
+                                    id="locateLostLink"
+                                    class="submit-button"
+                                    style="padding:10px 15px;"
+                                >
+                                    &#8982; Use my current location
+                                </button>
+
+                                <button
+                                    type="button"
+                                    id="clearMapLocation"
+                                    style="padding:10px 15px;border:1px solid #E2E8E1;border-radius:9px;background:white;color:#174D38;cursor:pointer;font-size:11px;font-weight:700;"
+                                >
+                                    Clear pin
+                                </button>
+
+                            </div>
+
+                            <p
+                                id="mapCoordinates"
+                                style="font-size:11px;color:#87948C;margin-top:10px;"
+                            >
+                                No map location selected yet. Click the map to place a pin.
+                            </p>
+
+                            <small style="display:block;margin-top:8px;color:#C45C4D;font-size:10px;">
+                                Please select a pin on the map before submitting your report.
+                            </small>
+
+                            <input type="hidden" name="latitude" id="latitude">
+                            <input type="hidden" name="longitude" id="longitude">
+
+                        </section>
+
+                        <!-- SECTION 03: DESCRIPTION -->
+
+                        <section class="form-section">
+
+                            <div class="section-heading">
+
+                                <div class="section-number">03</div>
+
                                 <div>
                                     <h3>Detailed description</h3>
                                     <p>Give the community enough information to recognise the item.</p>
                                 </div>
+
                             </div>
 
                             <div class="form-grid">
 
                                 <div class="field full">
-                                    <label for="description">Item description <span class="required">*</span></label>
+
+                                    <label for="description">
+                                        Item description <span class="required">*</span>
+                                    </label>
+
                                     <textarea
                                         id="description"
                                         name="description"
                                         placeholder="<?php echo $isLost
-                                            ? "Describe its appearance, size, condition, distinctive marks, accessories and any other useful details. You can also mention when you last remember seeing it."
-                                            : "Describe its appearance, condition, distinctive marks, accessories and where you discovered it. Avoid revealing every unique identifying detail publicly."; ?>"
+                                            ? "Describe its appearance, size, condition, distinctive marks and accessories."
+                                            : "Describe its appearance, condition, distinctive marks and where you discovered it. Avoid revealing every unique identifying detail publicly."; ?>"
                                         required
                                     ><?php echo reportEscape($description); ?></textarea>
 
                                     <small>
                                         <?php echo $isLost
-                                            ? "Tip: Include the approximate date or time you last saw it in this description."
-                                            : "Tip: Include the approximate date or time you found it. Keep one unique identifying detail private if possible."; ?>
+                                            ? "Tip: Include the approximate date or time you last saw it."
+                                            : "Tip: Keep one unique identifying detail private if possible."; ?>
                                     </small>
+
                                 </div>
 
                             </div>
 
                         </section>
 
-                        <!-- SECTION 03 -->
+                        <!-- SECTION 04: IMAGE -->
 
                         <section class="form-section">
 
                             <div class="section-heading">
-                                <div class="section-number">03</div>
+
+                                <div class="section-number">04</div>
+
                                 <div>
                                     <h3>Item photograph</h3>
                                     <p>A clear photograph can make identification much easier.</p>
                                 </div>
+
                             </div>
 
                             <div class="field">
-                                <label>Upload an item image <span class="optional">(Optional)</span></label>
 
-                                <label for="item_image" class="upload-zone" id="uploadZone">
-                                    <div class="upload-icon">⇧</div>
-                                    <strong>Click to browse or choose an image</strong>
-                                    <span>JPG, PNG or WEBP · Maximum 5 MB</span>
+                                <label>
+                                    Upload an item image
+                                    <span class="optional">(Optional)</span>
+                                </label>
+
+                                <label
+                                    for="item_image"
+                                    class="upload-zone"
+                                    id="uploadZone"
+                                >
+
+                                    <div class="upload-icon">&#8679;</div>
+
+                                    <strong>
+                                        Click to browse or choose an image
+                                    </strong>
+
+                                    <span>
+                                        JPG, PNG or WEBP &middot; Maximum 5 MB
+                                    </span>
+
                                 </label>
 
                                 <input
@@ -1617,29 +1668,49 @@ button, input, textarea, select {
                                 >
 
                                 <div class="image-preview" id="imagePreview">
-                                    <img src="" alt="Selected item preview" id="previewImage">
+
+                                    <img
+                                        src=""
+                                        alt="Selected item preview"
+                                        id="previewImage"
+                                    >
+
                                     <div class="preview-details">
                                         <strong id="previewName"></strong>
                                         <span id="previewSize"></span>
                                     </div>
-                                    <button type="button" class="remove-image" id="removeImage">Remove</button>
+
+                                    <button
+                                        type="button"
+                                        class="remove-image"
+                                        id="removeImage"
+                                    >
+                                        Remove
+                                    </button>
+
                                 </div>
 
                                 <small>
                                     <?php echo $isLost
                                         ? "Upload a photograph that helps others recognise your missing item."
-                                        : "For privacy, avoid showing personal documents, ID numbers or sensitive information."; ?>
+                                        : "Avoid showing personal documents, ID numbers or sensitive information."; ?>
                                 </small>
+
                             </div>
 
                         </section>
 
                         <div class="form-actions">
-                            <a href="dashboard.php" class="cancel-link">Cancel and return to dashboard</a>
+
+                            <a href="dashboard.php" class="cancel-link">
+                                Cancel and return to dashboard
+                            </a>
 
                             <button type="submit" class="submit-button">
-                                <?php echo reportEscape($submitLabel); ?> &nbsp; →
+                                <?php echo reportEscape($submitLabel); ?>
+                                &nbsp; &rarr;
                             </button>
+
                         </div>
 
                     </div>
@@ -1649,6 +1720,7 @@ button, input, textarea, select {
                     <aside class="form-sidebar">
 
                         <section class="side-card">
+
                             <h3>Report overview</h3>
 
                             <div class="summary-row">
@@ -1677,17 +1749,19 @@ button, input, textarea, select {
                             </div>
 
                             <div class="summary-status">
-                                <span>●</span> Ready to complete
+                                &#9679; Ready to complete
                             </div>
+
                         </section>
 
                         <section class="side-card">
+
                             <h3>Make your report better</h3>
 
                             <div class="tips-list">
 
                                 <div class="tip">
-                                    <span class="tip-icon">✦</span>
+                                    <span class="tip-icon">&#10022;</span>
                                     <p>
                                         <strong>Be specific</strong>
                                         Mention the model, size, colour or other recognisable details.
@@ -1695,7 +1769,7 @@ button, input, textarea, select {
                                 </div>
 
                                 <div class="tip">
-                                    <span class="tip-icon">⌖</span>
+                                    <span class="tip-icon">&#8982;</span>
                                     <p>
                                         <strong>Give a precise location</strong>
                                         A building, floor, room or nearby landmark is useful.
@@ -1703,7 +1777,7 @@ button, input, textarea, select {
                                 </div>
 
                                 <div class="tip">
-                                    <span class="tip-icon">▧</span>
+                                    <span class="tip-icon">&#9639;</span>
                                     <p>
                                         <strong>Add a clear photograph</strong>
                                         Choose a well-lit image that shows the item clearly.
@@ -1711,7 +1785,7 @@ button, input, textarea, select {
                                 </div>
 
                                 <div class="tip">
-                                    <span class="tip-icon">✓</span>
+                                    <span class="tip-icon">&#10003;</span>
                                     <p>
                                         <strong>Check your details</strong>
                                         Make sure your description and location are accurate.
@@ -1719,19 +1793,20 @@ button, input, textarea, select {
                                 </div>
 
                             </div>
+
                         </section>
 
                         <div class="privacy-card">
-                            <strong>◇ A quick privacy reminder</strong>
+                            <strong>&#9671; A quick privacy reminder</strong>
                             <p>
-                                Do not publish passwords, private contact details, ID numbers or other sensitive personal information in your description.
+                                Do not publish passwords, private contact details,
+                                ID numbers or other sensitive personal information.
                             </p>
                         </div>
 
                     </aside>
 
                 </div>
-
             </form>
 
         <?php endif; ?>
@@ -1741,12 +1816,25 @@ button, input, textarea, select {
 </main>
 </div>
 
+<!-- LEAFLET MAP LIBRARY -->
+
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
+
+// MOBILE MENU
+
 const menuButton = document.getElementById("menuButton");
 const sidebar = document.getElementById("sidebar");
 const overlay = document.getElementById("sidebarOverlay");
 
 if (menuButton && sidebar && overlay) {
+
     menuButton.addEventListener("click", function () {
         sidebar.classList.toggle("open");
         overlay.classList.toggle("show");
@@ -1756,15 +1844,23 @@ if (menuButton && sidebar && overlay) {
         sidebar.classList.remove("open");
         overlay.classList.remove("show");
     });
+
 }
 
-// Live report summary
+
+// FORM ELEMENTS
+
 const itemNameInput = document.getElementById("item_name");
 const categoryInput = document.getElementById("category");
 const colorInput = document.getElementById("color");
 const locationInput = document.getElementById("location");
+const descriptionInput = document.getElementById("description");
+
+
+// LIVE REPORT SUMMARY
 
 function updateSummary() {
+
     const name = document.getElementById("summaryName");
     const category = document.getElementById("summaryCategory");
     const color = document.getElementById("summaryColor");
@@ -1776,20 +1872,26 @@ function updateSummary() {
     category.textContent = categoryInput.value || "Not selected";
     color.textContent = colorInput.value.trim() || "Not added";
     location.textContent = locationInput.value.trim() || "Not added";
+
 }
 
 [itemNameInput, categoryInput, colorInput, locationInput].forEach(function (field) {
+
     if (field) {
         field.addEventListener("input", updateSummary);
         field.addEventListener("change", updateSummary);
     }
+
 });
 
-// Progress tracker
+
+// PROGRESS TRACKER
+
 function updateProgress() {
+
     const requiredFields = [
         itemNameInput,
-        document.getElementById("description"),
+        descriptionInput,
         categoryInput,
         colorInput,
         locationInput
@@ -1799,25 +1901,32 @@ function updateProgress() {
         return field && field.value.trim() !== "";
     }).length;
 
-    const percentage = Math.round((completed / requiredFields.length) * 100);
+    const percentage = Math.round(
+        (completed / requiredFields.length) * 100
+    );
 
     const fill = document.getElementById("progressFill");
     const text = document.getElementById("progressText");
 
     if (fill) fill.style.width = percentage + "%";
     if (text) text.textContent = percentage + "% completed";
+
 }
 
 document.querySelectorAll("#reportForm input, #reportForm textarea, #reportForm select")
     .forEach(function (field) {
+
         field.addEventListener("input", updateProgress);
         field.addEventListener("change", updateProgress);
+
     });
 
 updateSummary();
 updateProgress();
 
-// Image preview
+
+// IMAGE PREVIEW
+
 const imageInput = document.getElementById("item_image");
 const preview = document.getElementById("imagePreview");
 const previewImage = document.getElementById("previewImage");
@@ -1829,20 +1938,29 @@ const uploadZone = document.getElementById("uploadZone");
 let previewUrl = null;
 
 function showImagePreview(file) {
+
     if (!file) return;
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
 
     if (!allowedTypes.includes(file.type)) {
+
         alert("Please choose a JPG, PNG or WEBP image.");
         imageInput.value = "";
         return;
+
     }
 
     if (file.size > 5 * 1024 * 1024) {
+
         alert("Image size must be smaller than 5 MB.");
         imageInput.value = "";
         return;
+
     }
 
     if (previewUrl) {
@@ -1850,20 +1968,30 @@ function showImagePreview(file) {
     }
 
     previewUrl = URL.createObjectURL(file);
+
     previewImage.src = previewUrl;
     previewName.textContent = file.name;
-    previewSize.textContent = (file.size / (1024 * 1024)).toFixed(2) + " MB";
+
+    previewSize.textContent =
+        (file.size / (1024 * 1024)).toFixed(2) + " MB";
+
     preview.style.display = "flex";
+
 }
 
 if (imageInput) {
+
     imageInput.addEventListener("change", function () {
         showImagePreview(this.files[0]);
     });
+
 }
 
+
 if (removeImage) {
+
     removeImage.addEventListener("click", function () {
+
         imageInput.value = "";
         preview.style.display = "none";
         previewImage.src = "";
@@ -1872,39 +2000,248 @@ if (removeImage) {
             URL.revokeObjectURL(previewUrl);
             previewUrl = null;
         }
+
     });
+
 }
 
-// Drag and drop image support
+
+// DRAG AND DROP IMAGE
+
 if (uploadZone && imageInput) {
+
     ["dragenter", "dragover"].forEach(function (eventName) {
+
         uploadZone.addEventListener(eventName, function (event) {
+
             event.preventDefault();
             uploadZone.classList.add("dragover");
+
         });
+
     });
+
 
     ["dragleave", "drop"].forEach(function (eventName) {
+
         uploadZone.addEventListener(eventName, function (event) {
+
             event.preventDefault();
             uploadZone.classList.remove("dragover");
+
         });
+
     });
 
+
     uploadZone.addEventListener("drop", function (event) {
+
         const file = event.dataTransfer.files[0];
 
         if (!file) return;
 
         const transfer = new DataTransfer();
+
         transfer.items.add(file);
         imageInput.files = transfer.files;
 
         showImagePreview(file);
+
     });
+
 }
+
+
+// LEAFLET MAP PICKER
+
+const mapElement = document.getElementById("lostlink-map");
+
+if (mapElement && typeof L !== "undefined") {
+
+    // Default map position: Sylhet
+
+    const map = L.map("lostlink-map").setView(
+        [24.8949, 91.8687],
+        15
+    );
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(map);
+
+
+    let marker = null;
+
+    const latitudeInput = document.getElementById("latitude");
+    const longitudeInput = document.getElementById("longitude");
+    const coordinatesText = document.getElementById("mapCoordinates");
+
+
+    function selectLocation(latitude, longitude) {
+
+        latitudeInput.value = latitude;
+        longitudeInput.value = longitude;
+
+        if (marker) {
+
+            marker.setLatLng([latitude, longitude]);
+
+        } else {
+
+            marker = L.marker([latitude, longitude]).addTo(map);
+
+        }
+
+        coordinatesText.textContent =
+            "Selected location: " +
+            latitude.toFixed(6) +
+            ", " +
+            longitude.toFixed(6);
+
+    }
+
+
+    // CLICK MAP TO SELECT LOCATION
+
+    map.on("click", function (event) {
+
+        selectLocation(
+            event.latlng.lat,
+            event.latlng.lng
+        );
+
+    });
+
+
+    // USE CURRENT LOCATION
+
+    const locateButton = document.getElementById("locateLostLink");
+
+    if (locateButton) {
+
+        locateButton.addEventListener("click", function () {
+
+            if (!navigator.geolocation) {
+
+                alert("Your browser does not support location services.");
+                return;
+
+            }
+
+            locateButton.textContent = "Finding your location...";
+
+            navigator.geolocation.getCurrentPosition(
+
+                function (position) {
+
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+
+                    map.setView([latitude, longitude], 18);
+
+                    selectLocation(latitude, longitude);
+
+                    locateButton.innerHTML =
+                        "&#8982; Use my current location";
+
+                },
+
+                function () {
+
+                    alert(
+                        "Could not access your location. " +
+                        "Please allow location permission or select a pin manually."
+                    );
+
+                    locateButton.innerHTML =
+                        "&#8982; Use my current location";
+
+                },
+
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000
+                }
+
+            );
+
+        });
+
+    }
+
+
+    // CLEAR SELECTED PIN
+
+    const clearButton = document.getElementById("clearMapLocation");
+
+    if (clearButton) {
+
+        clearButton.addEventListener("click", function () {
+
+            if (marker) {
+
+                map.removeLayer(marker);
+                marker = null;
+
+            }
+
+            latitudeInput.value = "";
+            longitudeInput.value = "";
+
+            coordinatesText.textContent =
+                "No map location selected yet. Click the map to place a pin.";
+
+        });
+
+    }
+
+
+    // FIX MAP SIZING AFTER PAGE LOAD
+
+    window.addEventListener("load", function () {
+
+        map.invalidateSize();
+
+    });
+
+}
+
+
+// PREVENT SUBMISSION WITHOUT MAP PIN
+
+const reportForm = document.getElementById("reportForm");
+
+if (reportForm) {
+
+    reportForm.addEventListener("submit", function (event) {
+
+        const latitude = document.getElementById("latitude").value;
+        const longitude = document.getElementById("longitude").value;
+
+        if (latitude === "" || longitude === "") {
+
+            event.preventDefault();
+
+            alert("Please select a pin on the map before submitting your report.");
+
+            document.getElementById("lostlink-map").scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+
+        }
+
+    });
+
+}
+
 </script>
 
-</body>
 <?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
+
+</body>
 </html>

@@ -17,7 +17,6 @@ function escapeValue($value) {
     return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
 }
 
-// Search and category filters
 $search = trim($_GET["search"] ?? "");
 $category = trim($_GET["category"] ?? "");
 
@@ -35,7 +34,7 @@ if (!in_array($category, $allowedCategories, true)) {
     $category = "";
 }
 
-// Fetch open lost items
+// Fetch lost items, including map coordinates
 $sql = "SELECT
             items.item_id,
             items.item_name,
@@ -44,6 +43,8 @@ $sql = "SELECT
             items.brand,
             items.color,
             items.location,
+            items.latitude,
+            items.longitude,
             items.image_path,
             items.created_at,
             users.full_name
@@ -132,18 +133,14 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             text-decoration: none;
         }
 
-        button,
-        input,
-        select {
+        button, input, select {
             font: inherit;
         }
-
-        /* Navigation */
 
         .navbar {
             min-height: 76px;
             padding: 0 6%;
-            background: rgba(255, 255, 255, 0.96);
+            background: rgba(255,255,255,0.96);
             border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
@@ -204,15 +201,11 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: white;
         }
 
-        /* Main layout */
-
         .page-container {
             max-width: 1320px;
             margin: 0 auto;
             padding: 42px 35px 60px;
         }
-
-        /* Hero */
 
         .hero {
             position: relative;
@@ -266,8 +259,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: rgba(255,255,255,0.07);
             pointer-events: none;
         }
-
-        /* Search panel */
 
         .search-panel {
             background: white;
@@ -350,8 +341,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: var(--forest);
         }
 
-        /* Results heading */
-
         .results-heading {
             display: flex;
             align-items: flex-end;
@@ -382,8 +371,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             font-weight: 700;
             white-space: nowrap;
         }
-
-        /* Item cards */
 
         .items-grid {
             display: grid;
@@ -431,8 +418,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             place-items: center;
             color: var(--forest);
             font-size: 48px;
-            background:
-                radial-gradient(circle at 50% 40%, #ffffff, #e9f1eb);
+            background: radial-gradient(circle at 50% 40%, #ffffff, #e9f1eb);
         }
 
         .image-label {
@@ -516,6 +502,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             gap: 10px;
             border-top: 1px solid #edf0ec;
             margin-top: 15px;
@@ -525,6 +512,12 @@ $studentName = $_SESSION["full_name"] ?? "Student";
         .reported-date {
             color: var(--muted);
             font-size: 9px;
+        }
+
+        .card-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
         }
 
         .view-link {
@@ -538,7 +531,15 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: #b18a3e;
         }
 
-        /* Empty state */
+        .map-link {
+            color: #9b7130;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .map-link:hover {
+            color: var(--forest);
+        }
 
         .empty-state {
             grid-column: 1 / -1;
@@ -587,16 +588,12 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             font-weight: 700;
         }
 
-        /* Footer */
-
         .footer {
             padding: 28px 15px;
             color: #9aa69d;
             text-align: center;
             font-size: 10px;
         }
-
-        /* Responsive */
 
         @media (max-width: 1000px) {
             .items-grid {
@@ -713,9 +710,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
 <main class="page-container">
 
     <section class="hero">
-
         <div class="hero-content">
-
             <span class="hero-label">LOST SOMETHING?</span>
 
             <h1>Find what matters.</h1>
@@ -725,13 +720,10 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                 Search the latest reports and help reunite students with
                 the things they value.
             </p>
-
         </div>
 
         <div class="hero-decoration">L</div>
-
     </section>
-
 
     <section class="search-panel">
 
@@ -751,7 +743,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             >
 
             <select class="field" name="category">
-
                 <option value="">All Categories</option>
 
                 <?php foreach ($allowedCategories as $option): ?>
@@ -762,7 +753,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                         <?php echo escapeValue($option); ?>
                     </option>
                 <?php endforeach; ?>
-
             </select>
 
             <button type="submit" class="search-button">
@@ -774,14 +764,11 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             </a>
 
         </form>
-
     </section>
-
 
     <section>
 
         <div class="results-heading">
-
             <div>
                 <h2>Recently Reported Lost Items</h2>
                 <p>Browse the latest open reports from your campus.</p>
@@ -790,9 +777,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             <span class="results-count">
                 <?php echo $totalItems; ?> result(s)
             </span>
-
         </div>
-
 
         <div class="items-grid">
 
@@ -805,24 +790,18 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                         <div class="image-wrap">
 
                             <?php if (!empty($item["image_path"])): ?>
-
                                 <img
                                     src="../<?php echo escapeValue($item["image_path"]); ?>"
                                     alt="<?php echo escapeValue($item["item_name"]); ?>"
                                     class="item-image"
                                     loading="lazy"
                                 >
-
                             <?php else: ?>
-
                                 <div class="image-placeholder">⌕</div>
-
                             <?php endif; ?>
 
                             <span class="image-label">Lost item</span>
-
                         </div>
-
 
                         <div class="item-content">
 
@@ -844,7 +823,6 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                                 );
                                 ?>
                             </p>
-
 
                             <div class="item-details">
 
@@ -882,19 +860,36 @@ $studentName = $_SESSION["full_name"] ?? "Student";
 
                             </div>
 
-
                             <div class="card-footer">
 
                                 <span class="reported-date">
                                     Reported <?php echo date("d M Y", strtotime($item["created_at"])); ?>
                                 </span>
 
-                                <a
-                                    href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
-                                    class="view-link"
-                                >
-                                    View Details →
-                                </a>
+                                <div class="card-actions">
+
+                                    <?php if (
+                                        $item["latitude"] !== null &&
+                                        $item["longitude"] !== null &&
+                                        $item["latitude"] !== "" &&
+                                        $item["longitude"] !== ""
+                                    ): ?>
+                                        <a
+                                            href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
+                                            class="map-link"
+                                        >
+                                            📍 View Map
+                                        </a>
+                                    <?php endif; ?>
+
+                                    <a
+                                        href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
+                                        class="view-link"
+                                    >
+                                        View Details →
+                                    </a>
+
+                                </div>
 
                             </div>
 
@@ -927,18 +922,17 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             <?php endif; ?>
 
         </div>
-
     </section>
 
 </main>
-
 
 <footer class="footer">
     © <?php echo date("Y"); ?> LostLink · University Lost & Found Platform
 </footer>
 
-</body>
 <?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
+
+</body>
 </html>
 
 <?php
