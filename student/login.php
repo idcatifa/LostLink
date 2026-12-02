@@ -3,14 +3,17 @@
 session_start();
 
 require_once __DIR__ . "/../config/database.php";
+
 $error = "";
 
 if (isset($_SESSION["user_id"])) {
+
     if ($_SESSION["role"] === "admin") {
         header("Location: ../admin/dashboard.php");
     } else {
         header("Location: dashboard.php");
     }
+
     exit();
 }
 
@@ -24,6 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         !isset($_POST["csrf_token"]) ||
         !hash_equals($_SESSION["csrf_token"], $_POST["csrf_token"])
     ) {
+
         $error = "Invalid request. Please refresh and try again.";
 
     } else {
@@ -32,17 +36,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $password = $_POST["password"] ?? "";
 
         if (empty($email) || empty($password)) {
+
             $error = "Please enter your email and password.";
+
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+
+            $error = "Please enter a valid email address.";
 
         } else {
 
             $stmt = $conn->prepare(
-                "SELECT user_id, full_name, email, password, role
+                "SELECT user_id, full_name, email, password,
+                        role, is_verified
                  FROM users
-                 WHERE email = ?"
+                 WHERE email = ? AND role = 'student'
+                 LIMIT 1"
             );
 
             if ($stmt) {
+
                 $stmt->bind_param("s", $email);
                 $stmt->execute();
 
@@ -54,33 +66,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     if (password_verify($password, $user["password"])) {
 
-                        session_regenerate_id(true);
+                        if ((int)$user["is_verified"] !== 1) {
 
-                        $_SESSION["user_id"] = $user["user_id"];
-                        $_SESSION["full_name"] = $user["full_name"];
-                        $_SESSION["email"] = $user["email"];
-                        $_SESSION["role"] = $user["role"];
+                            $error = "Your email address is not verified yet. Please check your inbox for the LostLink verification email.";
 
-                        if ($user["role"] === "admin") {
-                            header("Location: ../admin/dashboard.php");
                         } else {
+
+                            session_regenerate_id(true);
+
+                            $_SESSION["user_id"] = $user["user_id"];
+                            $_SESSION["full_name"] = $user["full_name"];
+                            $_SESSION["email"] = $user["email"];
+                            $_SESSION["role"] = $user["role"];
+
                             header("Location: dashboard.php");
+                            exit();
                         }
 
-                        exit();
-
                     } else {
+
                         $error = "Incorrect email or password.";
+
                     }
 
                 } else {
+
                     $error = "Incorrect email or password.";
+
                 }
 
                 $stmt->close();
 
             } else {
+
                 $error = "Something went wrong. Please try again.";
+
             }
         }
     }
@@ -91,6 +111,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -99,6 +120,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <link rel="stylesheet" href="../assets/css/style.css">
 
     <style>
+
         body {
             min-height: 100vh;
             background: var(--cream);
@@ -188,6 +210,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             box-shadow: 0 0 0 3px rgba(23, 77, 56, 0.08);
         }
 
+        .forgot-password {
+            text-align: right;
+            margin-top: -10px;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+
+        .forgot-password a {
+            color: var(--primary);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .forgot-password a:hover {
+            text-decoration: underline;
+        }
+
         .auth-submit {
             width: 100%;
             padding: 14px;
@@ -215,6 +254,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             border-radius: 7px;
             font-size: 13px;
             margin-bottom: 20px;
+            line-height: 1.6;
         }
 
         .auth-footer {
@@ -227,6 +267,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         .auth-footer a {
             color: var(--primary);
             font-weight: 800;
+        }
+
+        .admin-login {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 13px;
+            color: #777;
+        }
+
+        .admin-login a {
+            color: #174D38;
+            font-weight: 600;
+            text-decoration: none;
         }
 
         .auth-back {
@@ -249,20 +302,28 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         @media (max-width: 480px) {
+
             .auth-card {
                 padding: 28px 22px;
             }
+
         }
+
     </style>
+
 </head>
 
 <body>
 
     <header class="auth-navbar">
+
         <a href="../index.php" class="logo">
+
             <span class="logo-icon">L</span>
             Lost<span class="logo-highlight">Link</span>
+
         </a>
+
     </header>
 
     <main class="auth-wrapper">
@@ -280,9 +341,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </p>
 
             <?php if (!empty($error)): ?>
+
                 <div class="auth-error">
                     <?php echo htmlspecialchars($error); ?>
                 </div>
+
             <?php endif; ?>
 
             <form method="POST" action="" class="auth-form">
@@ -294,6 +357,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 >
 
                 <div class="form-group">
+
                     <label for="email">Email Address</label>
 
                     <input
@@ -303,9 +367,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         placeholder="Enter your email address"
                         required
                     >
+
                 </div>
 
                 <div class="form-group">
+
                     <label for="password">Password</label>
 
                     <input
@@ -315,6 +381,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         placeholder="Enter your password"
                         required
                     >
+
+                </div>
+
+                <div class="forgot-password">
+
+                    <a href="forgot_password.php">
+                        Forgot Password?
+                    </a>
+
                 </div>
 
                 <button type="submit" class="auth-submit">
@@ -324,8 +399,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </form>
 
             <div class="auth-footer">
+
                 Don't have an account?
-                <a href="register.php">Create an account</a>
+
+                <a href="register.php">
+                    Create an account
+                </a>
+
+            </div>
+
+            <div class="admin-login">
+
+                Administrator?
+
+                <a href="../admin/login.php">
+                    Sign in here
+                </a>
+
             </div>
 
             <a href="../index.php" class="auth-back">
@@ -337,8 +427,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </main>
 
     <footer class="auth-bottom">
+
         © <?php echo date("Y"); ?> LostLink | University Lost & Found
+
     </footer>
 
 </body>
+
 </html>
