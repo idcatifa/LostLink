@@ -28,40 +28,13 @@ function getCount($conn, $sql) {
     return (int)($row["total"] ?? 0);
 }
 
-$totalUsers = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM users"
-);
-
-$totalItems = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM items"
-);
-
-$totalLost = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM items WHERE item_type = 'lost'"
-);
-
-$totalFound = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM items WHERE item_type = 'found'"
-);
-
-$openItems = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM items WHERE item_status = 'open'"
-);
-
-$pendingClaims = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM claims WHERE claim_status = 'pending'"
-);
-
-$approvedClaims = getCount(
-    $conn,
-    "SELECT COUNT(*) AS total FROM claims WHERE claim_status = 'approved'"
-);
+$totalUsers = getCount($conn, "SELECT COUNT(*) AS total FROM users");
+$totalItems = getCount($conn, "SELECT COUNT(*) AS total FROM items");
+$totalLost = getCount($conn, "SELECT COUNT(*) AS total FROM items WHERE item_type = 'lost'");
+$totalFound = getCount($conn, "SELECT COUNT(*) AS total FROM items WHERE item_type = 'found'");
+$openItems = getCount($conn, "SELECT COUNT(*) AS total FROM items WHERE item_status = 'open'");
+$pendingClaims = getCount($conn, "SELECT COUNT(*) AS total FROM claims WHERE claim_status = 'pending'");
+$approvedClaims = getCount($conn, "SELECT COUNT(*) AS total FROM claims WHERE claim_status = 'approved'");
 
 // Recent item reports
 $recentItems = $conn->query("
@@ -88,10 +61,8 @@ $recentClaims = $conn->query("
         i.item_name,
         u.full_name
     FROM claims AS c
-    LEFT JOIN items AS i
-        ON c.item_id = i.item_id
-    LEFT JOIN users AS u
-        ON c.claimant_id = u.user_id
+    LEFT JOIN items AS i ON c.item_id = i.item_id
+    LEFT JOIN users AS u ON c.claimant_id = u.user_id
     ORDER BY c.created_at DESC
     LIMIT 5
 ");
@@ -140,7 +111,6 @@ body {
 }
 
 /* SIDEBAR */
-
 .sidebar {
     width: 250px;
     min-height: 100vh;
@@ -211,7 +181,6 @@ body {
 }
 
 /* MAIN */
-
 .main {
     flex: 1;
     min-width: 0;
@@ -279,7 +248,6 @@ body {
 }
 
 /* WELCOME */
-
 .welcome {
     background: linear-gradient(115deg, #103A2B, #286047);
     border-radius: 16px;
@@ -325,7 +293,6 @@ body {
 }
 
 /* STATISTICS */
-
 .section-heading {
     font-family: 'Playfair Display', serif;
     font-size: 20px;
@@ -394,7 +361,6 @@ body {
 }
 
 /* QUICK LINKS */
-
 .quick-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -434,7 +400,6 @@ body {
 }
 
 /* TABLES */
-
 .content-grid {
     display: grid;
     grid-template-columns: 1.4fr 1fr;
@@ -537,7 +502,6 @@ td strong {
 }
 
 /* RESPONSIVE */
-
 @media (max-width: 1100px) {
     .main { padding: 30px 25px; }
     .content-grid { grid-template-columns: 1fr; }
@@ -551,11 +515,13 @@ td strong {
 
 @media (max-width: 600px) {
     .layout { flex-direction: column; }
+
     .sidebar {
         width: 100%;
         min-height: auto;
         padding: 20px;
     }
+
     .brand-subtitle { margin-bottom: 20px; }
     .nav-heading { margin-top: 12px; }
     .sidebar-bottom { margin-top: 15px; }
@@ -620,274 +586,278 @@ td strong {
 <!-- MAIN CONTENT -->
 <main class="main">
 
-    <header class="topbar">
+<header class="topbar">
+
+    <div>
+        <div class="breadcrumb">Administration / Dashboard</div>
+        <h1 class="page-title">Dashboard Overview</h1>
+        <p class="page-subtitle">
+            Monitor and manage your campus lost-and-found platform.
+        </p>
+    </div>
+
+    <!-- CORRECTED CLICKABLE ADMIN PROFILE -->
+    <a href="profile.php" class="admin-profile"
+       style="text-decoration:none; cursor:pointer; color:inherit;">
+
+        <div class="avatar">
+            <?= strtoupper(substr($adminName, 0, 1)) ?>
+        </div>
 
         <div>
-            <div class="breadcrumb">Administration / Dashboard</div>
-            <h1 class="page-title">Dashboard Overview</h1>
-            <p class="page-subtitle">
-                Monitor and manage your campus lost-and-found platform.
-            </p>
+            <div class="admin-name">
+                <?= htmlspecialchars($adminName) ?>
+            </div>
+            <div class="admin-role">System Administrator</div>
         </div>
 
-        <div class="admin-profile">
-            <div class="avatar">
-                <?= strtoupper(substr($adminName, 0, 1)) ?>
-            </div>
+    </a>
 
-            <div>
-                <div class="admin-name">
-                    <?= htmlspecialchars($adminName) ?>
-                </div>
-                <div class="admin-role">System Administrator</div>
-            </div>
+</header>
+
+<!-- WELCOME -->
+<section class="welcome">
+    <div class="welcome-label">ADMINISTRATION PANEL</div>
+
+    <h2>Welcome back, <?= htmlspecialchars($adminName) ?>.</h2>
+
+    <p>
+        Here's what's happening on LostLink. Review reports,
+        monitor claims and keep your campus community connected.
+    </p>
+</section>
+
+<!-- STATISTICS -->
+<h2 class="section-heading">Platform Overview</h2>
+
+<section class="stats-grid">
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">TOTAL USERS</div>
+            <div class="stat-icon icon-green">♙</div>
+        </div>
+        <div class="stat-number"><?= $totalUsers ?></div>
+        <div class="stat-description">Registered platform members</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">TOTAL ITEMS</div>
+            <div class="stat-icon icon-blue">▤</div>
+        </div>
+        <div class="stat-number"><?= $totalItems ?></div>
+        <div class="stat-description">All reported items</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">LOST ITEMS</div>
+            <div class="stat-icon icon-red">⌕</div>
+        </div>
+        <div class="stat-number"><?= $totalLost ?></div>
+        <div class="stat-description">Items reported as lost</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">FOUND ITEMS</div>
+            <div class="stat-icon icon-green">✓</div>
+        </div>
+        <div class="stat-number"><?= $totalFound ?></div>
+        <div class="stat-description">Items reported as found</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">OPEN ITEMS</div>
+            <div class="stat-icon icon-gold">◷</div>
+        </div>
+        <div class="stat-number"><?= $openItems ?></div>
+        <div class="stat-description">Items with open status</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-top">
+            <div class="stat-label">PENDING CLAIMS</div>
+            <div class="stat-icon icon-gold">!</div>
+        </div>
+        <div class="stat-number"><?= $pendingClaims ?></div>
+        <div class="stat-description">
+            <a href="claims.php" style="color:#8D713B;text-decoration:none;font-weight:700;">
+                Review pending claims →
+            </a>
+        </div>
+    </div>
+
+</section>
+
+<!-- QUICK ACCESS -->
+<h2 class="section-heading">Quick Access</h2>
+
+<section class="quick-grid">
+
+    <a href="users.php" class="quick-link">
+        <div class="quick-icon">♙</div>
+        <div class="quick-title">Manage Users</div>
+        <div class="quick-description">View and manage accounts</div>
+    </a>
+
+    <a href="items.php" class="quick-link">
+        <div class="quick-icon">⌕</div>
+        <div class="quick-title">Manage Items</div>
+        <div class="quick-description">Review reported items</div>
+    </a>
+
+    <a href="claims.php" class="quick-link">
+        <div class="quick-icon">▤</div>
+        <div class="quick-title">Review Claims</div>
+        <div class="quick-description">Approve or reject claims</div>
+    </a>
+
+    <a href="notifications.php" class="quick-link">
+        <div class="quick-icon">♧</div>
+        <div class="quick-title">Activity Feed</div>
+        <div class="quick-description">See recent platform activity</div>
+    </a>
+
+</section>
+
+<!-- RECENT ACTIVITY -->
+<section class="content-grid">
+
+    <!-- RECENT ITEMS -->
+    <div class="panel">
+
+        <div class="panel-header">
+            <h2 class="panel-title">Recent Reports</h2>
+            <a href="items.php" class="view-all">View all →</a>
         </div>
 
-    </header>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Type</th>
+                        <th>Reported By</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
 
-    <!-- WELCOME -->
-    <section class="welcome">
-        <div class="welcome-label">ADMINISTRATION PANEL</div>
+                <tbody>
 
-        <h2>Welcome back, <?= htmlspecialchars($adminName) ?>.</h2>
+                <?php if ($recentItems && $recentItems->num_rows > 0): ?>
 
-        <p>
-            Here's what's happening on LostLink. Review reports,
-            monitor claims and keep your campus community connected.
-        </p>
-    </section>
-
-    <!-- STATISTICS -->
-    <h2 class="section-heading">Platform Overview</h2>
-
-    <section class="stats-grid">
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">TOTAL USERS</div>
-                <div class="stat-icon icon-green">♙</div>
-            </div>
-            <div class="stat-number"><?= $totalUsers ?></div>
-            <div class="stat-description">Registered platform members</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">TOTAL ITEMS</div>
-                <div class="stat-icon icon-blue">▤</div>
-            </div>
-            <div class="stat-number"><?= $totalItems ?></div>
-            <div class="stat-description">All reported items</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">LOST ITEMS</div>
-                <div class="stat-icon icon-red">⌕</div>
-            </div>
-            <div class="stat-number"><?= $totalLost ?></div>
-            <div class="stat-description">Items reported as lost</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">FOUND ITEMS</div>
-                <div class="stat-icon icon-green">✓</div>
-            </div>
-            <div class="stat-number"><?= $totalFound ?></div>
-            <div class="stat-description">Items reported as found</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">OPEN ITEMS</div>
-                <div class="stat-icon icon-gold">◷</div>
-            </div>
-            <div class="stat-number"><?= $openItems ?></div>
-            <div class="stat-description">Items with open status</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-top">
-                <div class="stat-label">PENDING CLAIMS</div>
-                <div class="stat-icon icon-gold">!</div>
-            </div>
-            <div class="stat-number"><?= $pendingClaims ?></div>
-            <div class="stat-description">
-                <a href="claims.php" style="color:#8D713B;text-decoration:none;font-weight:700;">
-                    Review pending claims →
-                </a>
-            </div>
-        </div>
-
-    </section>
-
-    <!-- QUICK ACCESS -->
-    <h2 class="section-heading">Quick Access</h2>
-
-    <section class="quick-grid">
-
-        <a href="users.php" class="quick-link">
-            <div class="quick-icon">♙</div>
-            <div class="quick-title">Manage Users</div>
-            <div class="quick-description">View and manage accounts</div>
-        </a>
-
-        <a href="items.php" class="quick-link">
-            <div class="quick-icon">⌕</div>
-            <div class="quick-title">Manage Items</div>
-            <div class="quick-description">Review reported items</div>
-        </a>
-
-        <a href="claims.php" class="quick-link">
-            <div class="quick-icon">▤</div>
-            <div class="quick-title">Review Claims</div>
-            <div class="quick-description">Approve or reject claims</div>
-        </a>
-
-        <a href="notifications.php" class="quick-link">
-            <div class="quick-icon">♧</div>
-            <div class="quick-title">Activity Feed</div>
-            <div class="quick-description">See recent platform activity</div>
-        </a>
-
-    </section>
-
-    <!-- RECENT ACTIVITY -->
-    <section class="content-grid">
-
-        <!-- RECENT ITEMS -->
-        <div class="panel">
-
-            <div class="panel-header">
-                <h2 class="panel-title">Recent Reports</h2>
-                <a href="items.php" class="view-all">View all →</a>
-            </div>
-
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th>Type</th>
-                            <th>Reported By</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                    <?php if ($recentItems && $recentItems->num_rows > 0): ?>
-
-                        <?php while ($item = $recentItems->fetch_assoc()): ?>
-
-                            <tr>
-                                <td>
-                                    <strong>
-                                        <?= htmlspecialchars($item["item_name"]) ?>
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    <span class="status <?= htmlspecialchars($item["item_type"]) ?>">
-                                        <?= htmlspecialchars($item["item_type"]) ?>
-                                    </span>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($item["full_name"] ?? "Unknown") ?>
-                                </td>
-
-                                <td>
-                                    <span class="status open">
-                                        <?= htmlspecialchars($item["item_status"]) ?>
-                                    </span>
-                                </td>
-                            </tr>
-
-                        <?php endwhile; ?>
-
-                    <?php else: ?>
+                    <?php while ($item = $recentItems->fetch_assoc()): ?>
 
                         <tr>
-                            <td colspan="4">
-                                <div class="empty">No item reports yet.</div>
+                            <td>
+                                <strong>
+                                    <?= htmlspecialchars($item["item_name"]) ?>
+                                </strong>
+                            </td>
+
+                            <td>
+                                <span class="status <?= htmlspecialchars($item["item_type"]) ?>">
+                                    <?= htmlspecialchars($item["item_type"]) ?>
+                                </span>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($item["full_name"] ?? "Unknown") ?>
+                            </td>
+
+                            <td>
+                                <span class="status open">
+                                    <?= htmlspecialchars($item["item_status"]) ?>
+                                </span>
                             </td>
                         </tr>
 
-                    <?php endif; ?>
+                    <?php endwhile; ?>
 
-                    </tbody>
-                </table>
-            </div>
+                <?php else: ?>
 
+                    <tr>
+                        <td colspan="4">
+                            <div class="empty">No item reports yet.</div>
+                        </td>
+                    </tr>
+
+                <?php endif; ?>
+
+                </tbody>
+            </table>
         </div>
 
-        <!-- RECENT CLAIMS -->
-        <div class="panel">
+    </div>
 
-            <div class="panel-header">
-                <h2 class="panel-title">Recent Claims</h2>
-                <a href="claims.php" class="view-all">View all →</a>
-            </div>
+    <!-- RECENT CLAIMS -->
+    <div class="panel">
 
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th>Claimant</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
+        <div class="panel-header">
+            <h2 class="panel-title">Recent Claims</h2>
+            <a href="claims.php" class="view-all">View all →</a>
+        </div>
 
-                    <tbody>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Claimant</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
 
-                    <?php if ($recentClaims && $recentClaims->num_rows > 0): ?>
+                <tbody>
 
-                        <?php while ($claim = $recentClaims->fetch_assoc()): ?>
+                <?php if ($recentClaims && $recentClaims->num_rows > 0): ?>
 
-                            <tr>
-                                <td>
-                                    <strong>
-                                        <?= htmlspecialchars($claim["item_name"] ?? "Unknown item") ?>
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($claim["full_name"] ?? "Unknown") ?>
-                                </td>
-
-                                <td>
-                                    <span class="status <?= htmlspecialchars($claim["claim_status"]) ?>">
-                                        <?= htmlspecialchars($claim["claim_status"]) ?>
-                                    </span>
-                                </td>
-                            </tr>
-
-                        <?php endwhile; ?>
-
-                    <?php else: ?>
+                    <?php while ($claim = $recentClaims->fetch_assoc()): ?>
 
                         <tr>
-                            <td colspan="3">
-                                <div class="empty">No claims submitted yet.</div>
+                            <td>
+                                <strong>
+                                    <?= htmlspecialchars($claim["item_name"] ?? "Unknown item") ?>
+                                </strong>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($claim["full_name"] ?? "Unknown") ?>
+                            </td>
+
+                            <td>
+                                <span class="status <?= htmlspecialchars($claim["claim_status"]) ?>">
+                                    <?= htmlspecialchars($claim["claim_status"]) ?>
+                                </span>
                             </td>
                         </tr>
 
-                    <?php endif; ?>
+                    <?php endwhile; ?>
 
-                    </tbody>
-                </table>
-            </div>
+                <?php else: ?>
 
+                    <tr>
+                        <td colspan="3">
+                            <div class="empty">No claims submitted yet.</div>
+                        </td>
+                    </tr>
+
+                <?php endif; ?>
+
+                </tbody>
+            </table>
         </div>
 
-    </section>
+    </div>
 
-    <footer class="footer">
-        LostLink Administration Panel · Campus Lost & Found Management
-    </footer>
+</section>
+
+<footer class="footer">
+    LostLink Administration Panel · Campus Lost & Found Management
+</footer>
 
 </main>
 </div>
