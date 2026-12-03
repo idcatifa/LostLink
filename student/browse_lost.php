@@ -34,7 +34,6 @@ if (!in_array($category, $allowedCategories, true)) {
     $category = "";
 }
 
-// Fetch lost items, including map coordinates
 $sql = "SELECT
             items.item_id,
             items.item_name,
@@ -86,6 +85,7 @@ $result = $stmt->get_result();
 $totalItems = $result->num_rows;
 
 $studentName = $_SESSION["full_name"] ?? "Student";
+$studentInitial = strtoupper(substr($studentName, 0, 1));
 ?>
 
 <!DOCTYPE html>
@@ -137,75 +137,171 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             font: inherit;
         }
 
-        .navbar {
-            min-height: 76px;
-            padding: 0 6%;
-            background: rgba(255,255,255,0.96);
-            border-bottom: 1px solid var(--border);
+        /* DASHBOARD SIDEBAR */
+
+        .app-layout {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            backdrop-filter: blur(12px);
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 255px;
+            flex-shrink: 0;
+            background: var(--forest-dark);
+            color: white;
+            padding: 27px 19px;
+            display: flex;
+            flex-direction: column;
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 11px;
+            padding: 5px 9px;
+            margin-bottom: 42px;
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 21px;
             font-weight: 800;
-            color: var(--forest-dark);
         }
 
         .brand-icon {
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
+            width: 39px;
+            height: 39px;
+            background: white;
+            color: var(--forest);
+            border-radius: 12px;
             display: grid;
             place-items: center;
-            background: var(--forest);
-            color: white;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 21px;
+            font-weight: 800;
+            flex-shrink: 0;
         }
 
-        .brand-highlight {
-            color: #b18a3e;
+        .brand-name span {
+            color: var(--gold);
         }
 
-        .nav-links {
+        .nav-label {
+            color: #91ad9b;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.7px;
+            margin: 0 10px 13px;
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .sidebar-nav a {
             display: flex;
             align-items: center;
-            gap: 10px;
-        }
-
-        .nav-link {
-            padding: 10px 14px;
-            border-radius: 8px;
-            color: #617166;
-            font-size: 12px;
-            font-weight: 700;
+            gap: 13px;
+            padding: 13px 12px;
+            border-radius: 9px;
+            color: #d4e1d8;
+            font-size: 13px;
             transition: 0.2s;
         }
 
-        .nav-link:hover {
-            background: var(--forest-light);
-            color: var(--forest);
-        }
-
-        .nav-link.active {
-            background: var(--forest);
+        .sidebar-nav a:hover,
+        .sidebar-nav a.active {
+            background: #286247;
             color: white;
         }
 
-        .page-container {
-            max-width: 1320px;
-            margin: 0 auto;
-            padding: 42px 35px 60px;
+        .nav-icon {
+            width: 22px;
+            text-align: center;
+            font-size: 17px;
         }
+
+        .sidebar-divider {
+            border: none;
+            border-top: 1px solid rgba(255,255,255,0.12);
+            margin: 25px 5px;
+        }
+
+        .sidebar-bottom {
+    margin-top: 35px;
+    padding-top: 15px;
+}
+
+        .sidebar-bottom a {
+            display: block;
+            color: #f0d59b;
+            padding: 13px 12px;
+            font-size: 13px;
+        }
+
+        /* MAIN CONTENT */
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 0 38px 30px;
+        }
+
+        .topbar {
+            min-height: 91px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 30px;
+        }
+
+        .topbar h1 {
+            margin: 0;
+            color: var(--forest);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 21px;
+        }
+
+        .topbar p {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .profile-link {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            flex-shrink: 0;
+        }
+
+        .profile-avatar {
+            width: 39px;
+            height: 39px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--forest-light);
+            color: var(--forest);
+            font-weight: 800;
+        }
+
+        .profile-name {
+            color: var(--ink);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .profile-role {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 400;
+        }
+
+        /* PAGE CONTENT */
 
         .hero {
             position: relative;
@@ -232,7 +328,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             letter-spacing: 2px;
         }
 
-        .hero h1 {
+        .hero h2 {
             margin: 13px 0 10px;
             color: white;
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -260,6 +356,8 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             pointer-events: none;
         }
 
+        /* SEARCH */
+
         .search-panel {
             background: white;
             border: 1px solid var(--border);
@@ -273,7 +371,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             margin-bottom: 16px;
         }
 
-        .search-panel-heading h2 {
+        .search-panel-heading h3 {
             margin: 0;
             color: var(--forest);
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -341,6 +439,8 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: var(--forest);
         }
 
+        /* RESULTS */
+
         .results-heading {
             display: flex;
             align-items: flex-end;
@@ -349,7 +449,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             margin-bottom: 19px;
         }
 
-        .results-heading h2 {
+        .results-heading h3 {
             margin: 0;
             color: var(--forest);
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -541,6 +641,8 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             color: var(--forest);
         }
 
+        /* EMPTY STATE */
+
         .empty-state {
             grid-column: 1 / -1;
             padding: 65px 20px;
@@ -595,6 +697,8 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             font-size: 10px;
         }
 
+        /* RESPONSIVE */
+
         @media (max-width: 1000px) {
             .items-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -610,23 +714,52 @@ $studentName = $_SESSION["full_name"] ?? "Student";
             }
         }
 
-        @media (max-width: 650px) {
-            .navbar {
-                min-height: 68px;
-                padding: 0 17px;
+        @media (max-width: 850px) {
+            .app-layout {
+                display: block;
+            }
+
+            .sidebar {
+                width: 100%;
+                padding: 15px 18px;
             }
 
             .brand {
+                margin-bottom: 17px;
+            }
+
+            .nav-label,
+            .sidebar-divider,
+            .sidebar-bottom {
+                display: none;
+            }
+
+            .sidebar-nav {
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+
+            .sidebar-nav a {
+                padding: 9px;
+                font-size: 11px;
+            }
+
+            .main {
+                padding: 0 20px 25px;
+            }
+        }
+
+        @media (max-width: 650px) {
+            .topbar {
+                min-height: 75px;
+            }
+
+            .topbar h1 {
                 font-size: 18px;
             }
 
-            .nav-link {
-                padding: 9px;
-                font-size: 10px;
-            }
-
-            .page-container {
-                padding: 25px 15px 40px;
+            .profile-name {
+                display: none;
             }
 
             .hero {
@@ -639,7 +772,7 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                 font-size: 95px;
             }
 
-            .hero h1 {
+            .hero h2 {
                 font-size: 27px;
             }
 
@@ -668,22 +801,8 @@ $studentName = $_SESSION["full_name"] ?? "Student";
                 height: 225px;
             }
 
-            .results-heading h2 {
+            .results-heading h3 {
                 font-size: 16px;
-            }
-        }
-
-        @media (max-width: 380px) {
-            .navbar {
-                align-items: flex-start;
-                flex-direction: column;
-                padding-top: 13px;
-                padding-bottom: 13px;
-                gap: 10px;
-            }
-
-            .nav-links {
-                width: 100%;
             }
         }
     </style>
@@ -691,244 +810,343 @@ $studentName = $_SESSION["full_name"] ?? "Student";
 
 <body>
 
-<header class="navbar">
+<div class="app-layout">
 
-    <a href="../index.php" class="brand">
-        <span class="brand-icon">L</span>
-        <span>Lost<span class="brand-highlight">Link</span></span>
-    </a>
+    <aside class="sidebar">
 
-    <nav class="nav-links">
-        <a href="dashboard.php" class="nav-link">Dashboard</a>
-        <a href="browse_lost.php" class="nav-link active">Browse Lost</a>
-        <a href="browse_found.php" class="nav-link">Browse Found</a>
-        <a href="profile.php" class="nav-link">My Profile</a>
-    </nav>
+        <a href="../index.php" class="brand">
+            <div class="brand-icon">L</div>
+            <div class="brand-name">Lost<span>Link</span></div>
+        </a>
 
-</header>
+        <p class="nav-label">WORKSPACE</p>
 
-<main class="page-container">
+        <nav class="sidebar-nav">
 
-    <section class="hero">
-        <div class="hero-content">
-            <span class="hero-label">LOST SOMETHING?</span>
-
-            <h1>Find what matters.</h1>
-
-            <p>
-                Explore belongings reported missing across your university.
-                Search the latest reports and help reunite students with
-                the things they value.
-            </p>
-        </div>
-
-        <div class="hero-decoration">L</div>
-    </section>
-
-    <section class="search-panel">
-
-        <div class="search-panel-heading">
-            <h2>Find a lost item</h2>
-            <p>Search by item name, description, brand, location or category.</p>
-        </div>
-
-        <form method="GET" action="browse_lost.php" class="search-form">
-
-            <input
-                class="field"
-                type="search"
-                name="search"
-                placeholder="Search items, brands or locations..."
-                value="<?php echo escapeValue($search); ?>"
-            >
-
-            <select class="field" name="category">
-                <option value="">All Categories</option>
-
-                <?php foreach ($allowedCategories as $option): ?>
-                    <option
-                        value="<?php echo escapeValue($option); ?>"
-                        <?php echo ($category === $option) ? "selected" : ""; ?>
-                    >
-                        <?php echo escapeValue($option); ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-
-            <button type="submit" class="search-button">
-                Search Items
-            </button>
-
-            <a href="browse_lost.php" class="clear-button">
-                Clear filters
+            <a href="dashboard.php">
+                <span class="nav-icon">▦</span>
+                Dashboard
             </a>
 
-        </form>
-    </section>
+            <a href="browse_lost.php" class="active">
+                <span class="nav-icon">⌕</span>
+                Browse Lost
+            </a>
 
-    <section>
+            <a href="browse_found.php">
+                <span class="nav-icon">◈</span>
+                Browse Found
+            </a>
 
-        <div class="results-heading">
+            <a href="report_lost.php">
+                <span class="nav-icon">＋</span>
+                Report Lost
+            </a>
+
+            <a href="report_found.php">
+                <span class="nav-icon">＋</span>
+                Report Found
+            </a>
+
+            <a href="dashboard.php#my-reports">
+                <span class="nav-icon">▤</span>
+                My Reports
+            </a>
+
+            <a href="manage_claims.php">
+                <span class="nav-icon">✓</span>
+                My Item Claims
+            </a>
+
+        </nav>
+
+        <hr class="sidebar-divider">
+
+        <p class="nav-label">ACCOUNT</p>
+
+        <nav class="sidebar-nav">
+
+            <a href="profile.php">
+                <span class="nav-icon">◎</span>
+                My Profile
+            </a>
+
+            <a href="../index.php">
+                <span class="nav-icon">⌂</span>
+                Visit Homepage
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <a href="logout.php">↪ Sign Out</a>
+        </div>
+
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+
             <div>
-                <h2>Recently Reported Lost Items</h2>
-                <p>Browse the latest open reports from your campus.</p>
+                <h1>Browse Lost Items</h1>
+                <p>Find belongings reported missing on your campus</p>
             </div>
 
-            <span class="results-count">
-                <?php echo $totalItems; ?> result(s)
-            </span>
-        </div>
-
-        <div class="items-grid">
-
-            <?php if ($totalItems > 0): ?>
-
-                <?php while ($item = $result->fetch_assoc()): ?>
-
-                    <article class="item-card">
-
-                        <div class="image-wrap">
-
-                            <?php if (!empty($item["image_path"])): ?>
-                                <img
-                                    src="../<?php echo escapeValue($item["image_path"]); ?>"
-                                    alt="<?php echo escapeValue($item["item_name"]); ?>"
-                                    class="item-image"
-                                    loading="lazy"
-                                >
-                            <?php else: ?>
-                                <div class="image-placeholder">⌕</div>
-                            <?php endif; ?>
-
-                            <span class="image-label">Lost item</span>
-                        </div>
-
-                        <div class="item-content">
-
-                            <span class="item-category">
-                                <?php echo escapeValue($item["category"]); ?>
-                            </span>
-
-                            <h3 class="item-title">
-                                <?php echo escapeValue($item["item_name"]); ?>
-                            </h3>
-
-                            <p class="item-description">
-                                <?php
-                                $description = $item["description"] ?? "";
-                                echo escapeValue(
-                                    strlen($description) > 125
-                                        ? substr($description, 0, 125) . "..."
-                                        : $description
-                                );
-                                ?>
-                            </p>
-
-                            <div class="item-details">
-
-                                <div class="detail-row">
-                                    <span class="detail-icon">◇</span>
-                                    <span>
-                                        <strong>Brand:</strong>
-                                        <?php echo escapeValue($item["brand"] ?: "Not specified"); ?>
-                                    </span>
-                                </div>
-
-                                <div class="detail-row">
-                                    <span class="detail-icon">◉</span>
-                                    <span>
-                                        <strong>Colour:</strong>
-                                        <?php echo escapeValue($item["color"] ?: "Not specified"); ?>
-                                    </span>
-                                </div>
-
-                                <div class="detail-row">
-                                    <span class="detail-icon">⌖</span>
-                                    <span>
-                                        <strong>Last seen:</strong>
-                                        <?php echo escapeValue($item["location"]); ?>
-                                    </span>
-                                </div>
-
-                                <div class="detail-row">
-                                    <span class="detail-icon">♙</span>
-                                    <span>
-                                        <strong>Reported by:</strong>
-                                        <?php echo escapeValue($item["full_name"]); ?>
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <div class="card-footer">
-
-                                <span class="reported-date">
-                                    Reported <?php echo date("d M Y", strtotime($item["created_at"])); ?>
-                                </span>
-
-                                <div class="card-actions">
-
-                                    <?php if (
-                                        $item["latitude"] !== null &&
-                                        $item["longitude"] !== null &&
-                                        $item["latitude"] !== "" &&
-                                        $item["longitude"] !== ""
-                                    ): ?>
-                                        <a
-                                            href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
-                                            class="map-link"
-                                        >
-                                            📍 View Map
-                                        </a>
-                                    <?php endif; ?>
-
-                                    <a
-                                        href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
-                                        class="view-link"
-                                    >
-                                        View Details →
-                                    </a>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </article>
-
-                <?php endwhile; ?>
-
-            <?php else: ?>
-
-                <div class="empty-state">
-
-                    <div class="empty-icon">⌕</div>
-
-                    <h3>No matching lost items</h3>
-
-                    <p>
-                        We couldn't find any open lost item reports matching
-                        your search. Try a different keyword or select
-                        another category.
-                    </p>
-
-                    <a href="browse_lost.php" class="empty-action">
-                        Clear Search
-                    </a>
-
+            <a href="profile.php" class="profile-link">
+                <div class="profile-avatar">
+                    <?php echo escapeValue($studentInitial); ?>
                 </div>
 
-            <?php endif; ?>
+                <span class="profile-name">
+                    <?php echo escapeValue($studentName); ?>
+                    <span class="profile-role">Student Account</span>
+                </span>
+            </a>
 
-        </div>
-    </section>
+        </header>
 
-</main>
+        <section class="hero">
 
-<footer class="footer">
-    © <?php echo date("Y"); ?> LostLink · University Lost & Found Platform
-</footer>
+            <div class="hero-content">
+
+                <span class="hero-label">LOST SOMETHING?</span>
+
+                <h2>Find what matters.</h2>
+
+                <p>
+                    Explore belongings reported missing across your university.
+                    Search the latest reports and help reunite students with
+                    the things they value.
+                </p>
+
+            </div>
+
+            <div class="hero-decoration">L</div>
+
+        </section>
+
+        <section class="search-panel">
+
+            <div class="search-panel-heading">
+                <h3>Find a lost item</h3>
+                <p>Search by item name, description, brand, location or category.</p>
+            </div>
+
+            <form method="GET" action="browse_lost.php" class="search-form">
+
+                <input
+                    class="field"
+                    type="search"
+                    name="search"
+                    placeholder="Search items, brands or locations..."
+                    value="<?php echo escapeValue($search); ?>"
+                >
+
+                <select class="field" name="category">
+
+                    <option value="">All Categories</option>
+
+                    <?php foreach ($allowedCategories as $option): ?>
+                        <option
+                            value="<?php echo escapeValue($option); ?>"
+                            <?php echo ($category === $option) ? "selected" : ""; ?>
+                        >
+                            <?php echo escapeValue($option); ?>
+                        </option>
+                    <?php endforeach; ?>
+
+                </select>
+
+                <button type="submit" class="search-button">
+                    Search Items
+                </button>
+
+                <a href="browse_lost.php" class="clear-button">
+                    Clear filters
+                </a>
+
+            </form>
+
+        </section>
+
+        <section>
+
+            <div class="results-heading">
+
+                <div>
+                    <h3>Recently Reported Lost Items</h3>
+                    <p>Browse the latest open reports from your campus.</p>
+                </div>
+
+                <span class="results-count">
+                    <?php echo $totalItems; ?> result(s)
+                </span>
+
+            </div>
+
+            <div class="items-grid">
+
+                <?php if ($totalItems > 0): ?>
+
+                    <?php while ($item = $result->fetch_assoc()): ?>
+
+                        <article class="item-card">
+
+                            <div class="image-wrap">
+
+                                <?php if (!empty($item["image_path"])): ?>
+
+                                    <img
+                                        src="../<?php echo escapeValue($item["image_path"]); ?>"
+                                        alt="<?php echo escapeValue($item["item_name"]); ?>"
+                                        class="item-image"
+                                        loading="lazy"
+                                    >
+
+                                <?php else: ?>
+
+                                    <div class="image-placeholder">⌕</div>
+
+                                <?php endif; ?>
+
+                                <span class="image-label">Lost item</span>
+
+                            </div>
+
+                            <div class="item-content">
+
+                                <span class="item-category">
+                                    <?php echo escapeValue($item["category"]); ?>
+                                </span>
+
+                                <h3 class="item-title">
+                                    <?php echo escapeValue($item["item_name"]); ?>
+                                </h3>
+
+                                <p class="item-description">
+                                    <?php
+                                    $description = $item["description"] ?? "";
+
+                                    echo escapeValue(
+                                        strlen($description) > 125
+                                            ? substr($description, 0, 125) . "..."
+                                            : $description
+                                    );
+                                    ?>
+                                </p>
+
+                                <div class="item-details">
+
+                                    <div class="detail-row">
+                                        <span class="detail-icon">◇</span>
+                                        <span>
+                                            <strong>Brand:</strong>
+                                            <?php echo escapeValue($item["brand"] ?: "Not specified"); ?>
+                                        </span>
+                                    </div>
+
+                                    <div class="detail-row">
+                                        <span class="detail-icon">◉</span>
+                                        <span>
+                                            <strong>Colour:</strong>
+                                            <?php echo escapeValue($item["color"] ?: "Not specified"); ?>
+                                        </span>
+                                    </div>
+
+                                    <div class="detail-row">
+                                        <span class="detail-icon">⌖</span>
+                                        <span>
+                                            <strong>Last seen:</strong>
+                                            <?php echo escapeValue($item["location"]); ?>
+                                        </span>
+                                    </div>
+
+                                    <div class="detail-row">
+                                        <span class="detail-icon">♙</span>
+                                        <span>
+                                            <strong>Reported by:</strong>
+                                            <?php echo escapeValue($item["full_name"]); ?>
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                                <div class="card-footer">
+
+                                    <span class="reported-date">
+                                        Reported
+                                        <?php echo date("d M Y", strtotime($item["created_at"])); ?>
+                                    </span>
+
+                                    <div class="card-actions">
+
+                                        <?php if (
+                                            $item["latitude"] !== null &&
+                                            $item["longitude"] !== null &&
+                                            $item["latitude"] !== "" &&
+                                            $item["longitude"] !== ""
+                                        ): ?>
+
+                                            <a
+                                                href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
+                                                class="map-link"
+                                            >
+                                                📍 View Map
+                                            </a>
+
+                                        <?php endif; ?>
+
+                                        <a
+                                            href="item_details.php?id=<?php echo (int)$item["item_id"]; ?>"
+                                            class="view-link"
+                                        >
+                                            View Details →
+                                        </a>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    <?php endwhile; ?>
+
+                <?php else: ?>
+
+                    <div class="empty-state">
+
+                        <div class="empty-icon">⌕</div>
+
+                        <h3>No matching lost items</h3>
+
+                        <p>
+                            We couldn't find any open lost item reports matching
+                            your search. Try a different keyword or select
+                            another category.
+                        </p>
+
+                        <a href="browse_lost.php" class="empty-action">
+                            Clear Search
+                        </a>
+
+                    </div>
+
+                <?php endif; ?>
+
+            </div>
+
+        </section>
+
+        <footer class="footer">
+            © <?php echo date("Y"); ?> LostLink · University Lost & Found Platform
+        </footer>
+
+    </main>
+
+</div>
 
 <?php include_once __DIR__ . '/../includes/ai_chat_widget.php'; ?>
 

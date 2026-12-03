@@ -212,7 +212,8 @@ a {
 }
 
 .sidebar-bottom {
-    margin-top: auto;
+    margin-top: 35px;
+    padding-top: 15px;
 }
 
 .sidebar-help {
